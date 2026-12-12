@@ -7,6 +7,8 @@ import vista.Ventana;
 
 public class Main {
     public static void main(String[] args) {
+        // Texto suavizado (antialiasing) en toda la interfaz grafica
+        System.setProperty("awt.useSystemAAFontSettings", "on");
 
         //PRUEBA DE CONEXION
         System.out.println("Conectando con Neon...");
