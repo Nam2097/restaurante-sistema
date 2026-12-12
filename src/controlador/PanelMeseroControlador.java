@@ -3,11 +3,13 @@ package controlador;
 import vista.Ventana;
 import modelo.entidades.Factura;
 import modelo.entidades.Pedido;
+import modelo.entidades.Pedido.Estado;
 import modelo.entidades.Plato;
 import modelo.estructuras.Cola;
 import modelo.estructuras.Pila;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,11 +17,20 @@ import java.util.Locale;
 import java.util.Map;
 import javax.swing.JOptionPane;
 
+/**
+ * Flujo del mesero:
+ *  1. Agrega platos a la mesa (quedan PENDIENTES).
+ *  2. "Enviar a cocina": los pendientes pasan a EN_COCINA y entran a la Cola (FIFO).
+ *     Se puede repetir cuantas veces se quiera (varias rondas por mesa).
+ *  3. La cocina los marca como completados: pasan a SERVIDO.
+ *  4. "Generar factura": solo si todos los platos de la mesa estan servidos.
+ *     La factura entra a la Pila (LIFO) y la mesa queda libre.
+ */
 public class PanelMeseroControlador {
 
     private Ventana vista;
     private ArrayList<Plato> listaPlatosDisponibles;
-    private Map<Integer, ArrayList<Plato>> ordenesPorMesa;
+    private Map<Integer, ArrayList<Pedido>> ordenesPorMesa;
     private Cola<Pedido> colaCocina;
     private Pila<Factura> historialFacturas;
     private int cantidadMesas;
@@ -28,6 +39,8 @@ public class PanelMeseroControlador {
 
     private static final DateTimeFormatter FORMATO_HORA =
             DateTimeFormatter.ofPattern("hh:mm:ss a", new Locale("es", "CO"));
+    private static final DateTimeFormatter FORMATO_HORA_CORTA =
+            DateTimeFormatter.ofPattern("hh:mm a", new Locale("es", "CO"));
 
     public PanelMeseroControlador(
             Ventana vista,
@@ -50,11 +63,12 @@ public class PanelMeseroControlador {
 
         inicializarEventos();
         refrescarDesplegableMesas();
+        refrescarVistaMesa();
         refrescarPanelEstructuras();
     }
 
     private void inicializarEventos() {
-        // Evento para añadir plato (+)
+        // Boton "+": agrega el plato seleccionado como PENDIENTE
         vista.alAgregarPlato(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -62,34 +76,39 @@ public class PanelMeseroControlador {
             }
         });
 
-        // Evento Quitar plato de la lista
+        // Icono de papelera de cada fila
         vista.alQuitarPedido(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                int posicionEliminada = Integer.parseInt(e.getActionCommand());
-                quitarPlato(posicionEliminada);
+                int posicion = Integer.parseInt(e.getActionCommand());
+                quitarPlato(posicion);
             }
         });
 
-        // Evento al cambiar de mesa en el desplegable
+        // Cambio de mesa en el desplegable o en los botones de mesa
         vista.alSeleccionarMesa(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
                 if (!actualizandoVistaMesas) {
-                    cargarOrdenDeMesaSeleccionada();
+                    refrescarVistaMesa();
                 }
             }
         });
 
-        // Evento para reiniciar la mesa
-        vista.alReiniciarMesa(new ActionListener() {
+        vista.alEnviarACocina(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                reiniciarMesa();
+                enviarACocina();
             }
         });
 
-        // Evento para generar factura y enviar pedido a cocina
+        vista.alDescartarPendientes(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                descartarPendientes();
+            }
+        });
+
         vista.alGenerarFactura(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -97,7 +116,6 @@ public class PanelMeseroControlador {
             }
         });
 
-        // Evento para revertir la última factura generada (LIFO)
         vista.alRevertirFactura(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -106,104 +124,175 @@ public class PanelMeseroControlador {
         });
     }
 
+    // ================================ CONSULTAS ================================
+
     private int obtenerNumeroMesaActual() {
         int indice = vista.obtenerIndiceMesaSeleccionada();
         return (indice >= 0) ? indice + 1 : 1;
     }
 
-    private ArrayList<Plato> obtenerOrdenMesaActual() {
+    private ArrayList<Pedido> obtenerOrdenMesaActual() {
         return ordenesPorMesa.get(obtenerNumeroMesaActual());
     }
 
-    private void cargarOrdenDeMesaSeleccionada() {
-        ArrayList<Plato> ordenActual = obtenerOrdenMesaActual();
-        vista.limpiarPedidosMesero();
-
-        if (ordenActual != null) {
-            for (Plato plato : ordenActual) {
-                vista.agregarPedidoMesero(plato.getNombre(), String.format("%.2f", plato.getPrecio()));
+    private int contarPorEstado(ArrayList<Pedido> orden, Estado estado) {
+        int contador = 0;
+        for (Pedido p : orden) {
+            if (p.getEstado() == estado) {
+                contador++;
             }
         }
-        recalcularTotal();
+        return contador;
     }
+
+    private Plato buscarPlatoPorNombre(String nombrePlato) {
+        for (Plato plato : listaPlatosDisponibles) {
+            if (plato.getNombre().equalsIgnoreCase(nombrePlato)) {
+                return plato;
+            }
+        }
+        return null;
+    }
+
+    // ================================ ACCIONES =================================
 
     private void agregarPlato() {
         String nombreSeleccionado = vista.obtenerPlatoSeleccionado();
-
         if (nombreSeleccionado == null || nombreSeleccionado.equals("Escoja el plato")) {
             return;
         }
 
         Plato platoObj = buscarPlatoPorNombre(nombreSeleccionado);
         if (platoObj != null) {
-            obtenerOrdenMesaActual().add(platoObj);
-            vista.agregarPedidoMesero(platoObj.getNombre(), String.format("%.2f", platoObj.getPrecio()));
-            recalcularTotal();
+            Pedido nuevo = new Pedido();
+            nuevo.setNumeroMesa(obtenerNumeroMesaActual());
+            nuevo.setPlato(platoObj);
+            nuevo.setMesero(vista.obtenerMeseroSeleccionado());
+            nuevo.setEstado(Estado.PENDIENTE);
+            obtenerOrdenMesaActual().add(nuevo);
+
+            refrescarVistaMesa();
             refrescarDesplegableMesas();
         }
     }
 
+    /** Pasa todos los platos PENDIENTES de la mesa a la cola de cocina. */
+    private void enviarACocina() {
+        ArrayList<Pedido> orden = obtenerOrdenMesaActual();
+        int enviados = 0;
+        LocalDateTime ahora = LocalDateTime.now();
+
+        for (Pedido pedido : orden) {
+            if (pedido.getEstado() == Estado.PENDIENTE) {
+                pedido.setEstado(Estado.EN_COCINA);
+                pedido.setHoraEnvio(ahora);
+                pedido.setMesero(vista.obtenerMeseroSeleccionado());
+                colaCocina.encolar(pedido);
+                vista.agregarPedidoCocina(
+                        pedido.getPlato().getNombre(),
+                        String.valueOf(pedido.getNumeroMesa()),
+                        ahora.format(FORMATO_HORA),
+                        pedido.getMesero());
+                enviados++;
+            }
+        }
+
+        if (enviados == 0) {
+            JOptionPane.showMessageDialog(vista, "No hay platos pendientes por enviar en esta mesa.");
+            return;
+        }
+        refrescarVistaMesa();
+        refrescarDesplegableMesas();
+        refrescarPanelEstructuras();
+    }
+
+    /**
+     * Quita un plato de la orden.
+     * PENDIENTE: se elimina directamente.
+     * EN_COCINA: pide confirmacion y lo retira tambien de la cola de cocina.
+     * SERVIDO: no se puede quitar.
+     */
     private void quitarPlato(int posicion) {
-        ArrayList<Plato> ordenActual = obtenerOrdenMesaActual();
-        if (posicion >= 0 && posicion < ordenActual.size()) {
-            ordenActual.remove(posicion);
-            recalcularTotal();
-            refrescarDesplegableMesas();
+        ArrayList<Pedido> orden = obtenerOrdenMesaActual();
+        if (posicion < 0 || posicion >= orden.size()) {
+            return;
         }
+        Pedido pedido = orden.get(posicion);
+
+        if (pedido.getEstado() == Estado.SERVIDO) {
+            JOptionPane.showMessageDialog(vista, "Este plato ya fue servido y no se puede quitar de la orden.");
+            return;
+        }
+
+        if (pedido.getEstado() == Estado.EN_COCINA) {
+            int respuesta = JOptionPane.showConfirmDialog(vista,
+                    "\"" + pedido.getPlato().getNombre() + "\" ya está en cocina.\n"
+                            + "¿Desea cancelarlo y retirarlo de la cola de cocina?",
+                    "Cancelar plato en cocina", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (respuesta != JOptionPane.YES_OPTION) {
+                return;
+            }
+            retirarDeCola(pedido);
+            redibujarCocina();
+        }
+
+        orden.remove(posicion);
+        refrescarVistaMesa();
+        refrescarDesplegableMesas();
+        refrescarPanelEstructuras();
     }
 
-    private void recalcularTotal() {
-        double total = 0.0;
-        for (Plato plato : obtenerOrdenMesaActual()) {
-            total += plato.getPrecio();
+    /** Elimina solo los platos que aun no se han enviado a cocina. */
+    private void descartarPendientes() {
+        ArrayList<Pedido> orden = obtenerOrdenMesaActual();
+        int pendientes = contarPorEstado(orden, Estado.PENDIENTE);
+        if (pendientes == 0) {
+            JOptionPane.showMessageDialog(vista, "No hay platos pendientes para descartar.");
+            return;
         }
-        vista.actualizarTotal(String.format("%.2f", total));
-    }
-
-    private void reiniciarMesa() {
-        obtenerOrdenMesaActual().clear();
-        vista.limpiarPedidosMesero();
-        vista.actualizarTotal("0.00");
+        orden.removeIf(p -> p.getEstado() == Estado.PENDIENTE);
+        refrescarVistaMesa();
         refrescarDesplegableMesas();
     }
 
+    /** Solo se factura cuando todos los platos de la mesa estan SERVIDOS. */
     private void generarFactura() {
-        ArrayList<Plato> ordenActual = obtenerOrdenMesaActual();
-        if (ordenActual.isEmpty()) {
-            JOptionPane.showMessageDialog(vista, "Debe agregar al menos un plato para generar la factura.");
+        ArrayList<Pedido> orden = obtenerOrdenMesaActual();
+        if (orden.isEmpty()) {
+            JOptionPane.showMessageDialog(vista, "La mesa no tiene platos para facturar.");
+            return;
+        }
+        int pendientes = contarPorEstado(orden, Estado.PENDIENTE);
+        int enCocina = contarPorEstado(orden, Estado.EN_COCINA);
+        if (pendientes > 0 || enCocina > 0) {
+            JOptionPane.showMessageDialog(vista,
+                    "No se puede facturar todavía:\n"
+                            + (pendientes > 0 ? "• " + pendientes + " plato(s) sin enviar a cocina.\n" : "")
+                            + (enCocina > 0 ? "• " + enCocina + " plato(s) aún en preparación.\n" : ""));
             return;
         }
 
         int numeroMesa = obtenerNumeroMesaActual();
-        String mesaTexto = String.valueOf(numeroMesa);
-
-        ArrayList<Pedido> ordenFactura = new ArrayList<>();
         double totalFactura = 0.0;
-
-        for (Plato plato : ordenActual) {
-            Pedido nuevoPedido = new Pedido();
-            nuevoPedido.setNumeroMesa(numeroMesa);
-            nuevoPedido.setPlato(plato);
-
-            ordenFactura.add(nuevoPedido);
-            totalFactura += plato.getPrecio();
-
-            colaCocina.encolar(nuevoPedido);
-            vista.agregarPedidoCocina(plato.getNombre(), mesaTexto);
+        for (Pedido pedido : orden) {
+            totalFactura += pedido.getPlato().getPrecio();
         }
 
         Factura nuevaFactura = new Factura();
         nuevaFactura.setNumeroMesa(numeroMesa);
         nuevaFactura.setTotalPagado(totalFactura);
-        nuevaFactura.setOrden(ordenFactura);
+        nuevaFactura.setOrden(new ArrayList<>(orden));
         nuevaFactura.setMesero(vista.obtenerMeseroSeleccionado());
         historialFacturas.push(nuevaFactura);
         registroFacturas.add(nuevaFactura);
 
-        reiniciarMesa();
+        orden.clear();   // la mesa queda libre
+        refrescarVistaMesa();
+        refrescarDesplegableMesas();
         refrescarPanelEstructuras();
     }
 
+    /** Saca la ultima factura de la pila y devuelve sus platos (servidos) a la mesa. */
     private void revertirFactura() {
         if (historialFacturas.estaVacia()) {
             JOptionPane.showMessageDialog(vista, "No hay facturas recientes para revertir.");
@@ -212,40 +301,12 @@ public class PanelMeseroControlador {
 
         Factura ultimaFactura = historialFacturas.pop();
         ultimaFactura.setRevertida(true);
-        ArrayList<Pedido> pedidosFactura = ultimaFactura.getOrden();
-
-        Cola<Pedido> colaAuxiliar = new Cola<>();
-        int pedidosCanceladosCocina = 0;
-
-        while (!colaCocina.estaVacia()) {
-            Pedido actual = colaCocina.desencolar();
-            if (pedidosFactura != null && pedidosFactura.contains(actual)) {
-                pedidosCanceladosCocina++;
-            } else {
-                colaAuxiliar.encolar(actual);
-            }
-        }
-
-        vista.limpiarPedidosCocina();
-        while (!colaAuxiliar.estaVacia()) {
-            Pedido restante = colaAuxiliar.desencolar();
-            colaCocina.encolar(restante);
-            vista.agregarPedidoCocina(
-                restante.getPlato().getNombre(),
-                String.valueOf(restante.getNumeroMesa())
-            );
-        }
 
         int mesaRevertida = ultimaFactura.getNumeroMesa();
-        ArrayList<Plato> ordenMesaRevertida = ordenesPorMesa.get(mesaRevertida);
-        ordenMesaRevertida.clear();
-
-        if (pedidosFactura != null) {
-            for (Pedido pedido : pedidosFactura) {
-                if (pedido.getPlato() != null) {
-                    ordenMesaRevertida.add(pedido.getPlato());
-                }
-            }
+        ArrayList<Pedido> ordenMesa = ordenesPorMesa.get(mesaRevertida);
+        if (ultimaFactura.getOrden() != null) {
+            // Los platos facturados vuelven al inicio de la orden de la mesa
+            ordenMesa.addAll(0, ultimaFactura.getOrden());
         }
 
         actualizandoVistaMesas = true;
@@ -255,7 +316,7 @@ public class PanelMeseroControlador {
             actualizandoVistaMesas = false;
         }
 
-        cargarOrdenDeMesaSeleccionada();
+        refrescarVistaMesa();
         refrescarDesplegableMesas();
         refrescarPanelEstructuras();
 
@@ -263,25 +324,104 @@ public class PanelMeseroControlador {
             vista,
             "Factura de la Mesa " + mesaRevertida
                 + " ($" + String.format("%.2f", ultimaFactura.getTotalPagado()) + ") revertida.\n"
-                + "Pedidos retirados de cocina: " + pedidosCanceladosCocina
-                + ". Puede modificar la orden o pulsar 'Reiniciar Mesa'."
+                + "Sus platos volvieron a la mesa: puede agregar más o volver a facturar."
         );
+    }
+
+    // ========================== OPERACIONES SOBRE LA COLA ==========================
+
+    /** Retira un pedido especifico de la cola conservando el orden de los demas. */
+    private void retirarDeCola(Pedido objetivo) {
+        Cola<Pedido> colaAuxiliar = new Cola<>();
+        boolean retirado = false;
+        while (!colaCocina.estaVacia()) {
+            Pedido actual = colaCocina.desencolar();
+            if (!retirado && actual == objetivo) {
+                retirado = true;
+            } else {
+                colaAuxiliar.encolar(actual);
+            }
+        }
+        while (!colaAuxiliar.estaVacia()) {
+            colaCocina.encolar(colaAuxiliar.desencolar());
+        }
+    }
+
+    /** Vuelve a dibujar el panel de cocina a partir de la cola (sin modificarla). */
+    private void redibujarCocina() {
+        vista.limpiarPedidosCocina();
+        for (int i = 0; i < colaCocina.getTamagno(); i++) {
+            Pedido p = colaCocina.obtenerEnPosicion(i);
+            vista.agregarPedidoCocina(
+                    p.getPlato().getNombre(),
+                    String.valueOf(p.getNumeroMesa()),
+                    p.getHoraEnvio() == null ? "" : p.getHoraEnvio().format(FORMATO_HORA),
+                    p.getMesero());
+        }
+    }
+
+    // ============================ ACTUALIZAR LA VISTA ============================
+
+    /** Dibuja la orden de la mesa seleccionada, su total y que botones se pueden usar. */
+    public void refrescarVistaMesa() {
+        ArrayList<Pedido> orden = obtenerOrdenMesaActual();
+        vista.limpiarPedidosMesero();
+
+        double total = 0.0;
+        for (Pedido pedido : orden) {
+            String detalle;
+            switch (pedido.getEstado()) {
+                case EN_COCINA:
+                    detalle = "Enviado a cocina a las " + pedido.getHoraEnvio().format(FORMATO_HORA_CORTA);
+                    break;
+                case SERVIDO:
+                    detalle = "Servido";
+                    break;
+                default:
+                    detalle = "Pendiente de enviar a cocina";
+                    break;
+            }
+            vista.agregarPedidoMesero(pedido.getPlato().getNombre(),
+                    String.format("%.2f", pedido.getPlato().getPrecio()),
+                    pedido.getEstado().name(), detalle);
+            total += pedido.getPlato().getPrecio();
+        }
+        vista.actualizarTotal(String.format("%.2f", total));
+
+        int pendientes = contarPorEstado(orden, Estado.PENDIENTE);
+        int enCocina = contarPorEstado(orden, Estado.EN_COCINA);
+        int servidos = contarPorEstado(orden, Estado.SERVIDO);
+        vista.actualizarResumenMesa(pendientes, enCocina, servidos);
+
+        boolean puedeFacturar = !orden.isEmpty() && pendientes == 0 && enCocina == 0;
+        String motivo;
+        if (orden.isEmpty()) {
+            motivo = "La mesa no tiene platos.";
+        } else if (pendientes > 0) {
+            motivo = "Hay platos sin enviar a cocina.";
+        } else if (enCocina > 0) {
+            motivo = "Hay platos aún en preparación.";
+        } else {
+            motivo = "Todos los platos fueron servidos.";
+        }
+        vista.actualizarAcciones(pendientes > 0, puedeFacturar, motivo);
     }
 
     public void refrescarDesplegableMesas() {
         String[] opciones = new String[cantidadMesas];
 
         for (int i = 1; i <= cantidadMesas; i++) {
-            int platosSinFacturar = ordenesPorMesa.get(i).size();
-            int platosEnCocina = contarPedidosPendientesEnCocina(i);
-            int totalPlatos = platosSinFacturar + platosEnCocina;
+            ArrayList<Pedido> orden = ordenesPorMesa.get(i);
+            int totalPlatos = orden.size();
 
             if (totalPlatos == 0) {
                 opciones[i - 1] = "Mesa " + i + " (Libre)";
-            } else if (totalPlatos == 1) {
-                opciones[i - 1] = "Mesa " + i + " (Ocupada - 1 plato)";
+            } else if (contarPorEstado(orden, Estado.SERVIDO) == totalPlatos) {
+                opciones[i - 1] = "Mesa " + i + " (Lista para facturar - " + totalPlatos
+                        + (totalPlatos == 1 ? " plato)" : " platos)");
             } else {
-                opciones[i - 1] = "Mesa " + i + " (Ocupada - " + totalPlatos + " platos)";
+                opciones[i - 1] = "Mesa " + i + " (Ocupada - " + totalPlatos
+                        + (totalPlatos == 1 ? " plato)" : " platos)");
             }
         }
 
@@ -330,8 +470,8 @@ public class PanelMeseroControlador {
             Factura f = historialFacturas.obtenerDesdeTope(i);
             int cantidadPlatos = (f.getOrden() == null) ? 0 : f.getOrden().size();
             titulos[i] = "Factura Mesa " + f.getNumeroMesa();
-            detalles[i] = "Mesero: " + f.getMesero() + "  \u2022  " + cantidadPlatos
-                    + (cantidadPlatos == 1 ? " plato" : " platos") + "  \u2022  " + f.getFechaHora().format(FORMATO_HORA);
+            detalles[i] = "Mesero: " + f.getMesero() + "  •  " + cantidadPlatos
+                    + (cantidadPlatos == 1 ? " plato" : " platos") + "  •  " + f.getFechaHora().format(FORMATO_HORA);
             totales[i] = String.valueOf(f.getTotalPagado());
         }
         int capPila = historialFacturas.getCapacidad();
@@ -371,33 +511,5 @@ public class PanelMeseroControlador {
         }
         vista.mostrarHistorial(filas);
         vista.actualizarContadorFacturas(tamPila);
-    }
-
-    private int contarPedidosPendientesEnCocina(int numeroMesa) {
-        int contador = 0;
-        Cola<Pedido> colaAuxiliar = new Cola<>();
-
-        while (!colaCocina.estaVacia()) {
-            Pedido actual = colaCocina.desencolar();
-            if (actual.getNumeroMesa() == numeroMesa) {
-                contador++;
-            }
-            colaAuxiliar.encolar(actual);
-        }
-
-        while (!colaAuxiliar.estaVacia()) {
-            colaCocina.encolar(colaAuxiliar.desencolar());
-        }
-
-        return contador;
-    }
-
-    private Plato buscarPlatoPorNombre(String nombrePlato) {
-        for (Plato plato : listaPlatosDisponibles) {
-            if (plato.getNombre().equalsIgnoreCase(nombrePlato)) {
-                return plato;
-            }
-        }
-        return null;
     }
 }

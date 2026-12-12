@@ -86,9 +86,11 @@ public class Ventana extends JFrame {
     private Boton agregarPlato;
     private ActionListener quitarPedidoListener;
 
+    private Boton enviarCocina;
     private Boton generarFactura;
     private Boton revertirFactura;
-    private Boton reiniciarMesa;
+    private Boton descartarPendientes;
+    private JLabel resumenMesa;
 
     // Panel cocina
     private JPanel listaPedidosCocina;
@@ -148,6 +150,10 @@ public class Ventana extends JFrame {
         UIManager.put("OptionPane.messageForeground", Tema.TEXTO);
         UIManager.put("OptionPane.messageFont", Tema.fuente(Font.PLAIN, 14));
         UIManager.put("OptionPane.buttonFont", Tema.fuente(Font.BOLD, 13));
+        UIManager.put("OptionPane.yesButtonText", "S\u00ed");
+        UIManager.put("OptionPane.noButtonText", "No");
+        UIManager.put("OptionPane.okButtonText", "Aceptar");
+        UIManager.put("OptionPane.cancelButtonText", "Cancelar");
         UIManager.put("Button.background", Tema.SUPERFICIE_ALTA);
         UIManager.put("Button.foreground", Tema.TEXTO);
         UIManager.put("ToolTip.background", Tema.SUPERFICIE_ALTA);
@@ -313,8 +319,14 @@ public class Ventana extends JFrame {
                 BorderFactory.createMatteBorder(0, 0, 1, 0, Tema.BORDE),
                 BorderFactory.createEmptyBorder(0, 4, 10, 4)));
 
+        resumenMesa = etiqueta("", Font.PLAIN, 12, Tema.TEXTO_SECUNDARIO);
+        resumenMesa.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 4));
+        JPanel lineaTitulo = transparente(new BorderLayout());
+        lineaTitulo.add(tituloOrden, BorderLayout.WEST);
+        lineaTitulo.add(resumenMesa, BorderLayout.EAST);
+
         JPanel cabecera = transparente(new BorderLayout());
-        cabecera.add(tituloOrden, BorderLayout.NORTH);
+        cabecera.add(lineaTitulo, BorderLayout.NORTH);
         cabecera.add(columnas, BorderLayout.SOUTH);
 
         // Lista de platos (solo contiene filas, el controlador usa su posicion)
@@ -343,9 +355,18 @@ public class Ventana extends JFrame {
         agregarPlato.setRadio(10);
         agregarPlato.setToolTipText("Agregar plato a la mesa");
 
+        descartarPendientes = new Boton("Descartar pendientes",
+                new Icono(Icono.Tipo.BASURA, 15, Tema.TEXTO), Boton.Variante.SECUNDARIO);
+        descartarPendientes.setFont(Tema.fuente(Font.BOLD, 13));
+        descartarPendientes.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
+        descartarPendientes.setRadio(10);
+        descartarPendientes.setToolTipText("Borra solo los platos que a\u00fan no se han enviado a cocina");
+
         JPanel agregar = transparente(new FlowLayout(FlowLayout.LEFT, 10, 0));
         agregar.add(selectorPlato);
         agregar.add(agregarPlato);
+        agregar.add(Box.createHorizontalStrut(6));
+        agregar.add(descartarPendientes);
 
         totalLabel = etiqueta(Tema.formatearPrecio(0), Font.BOLD, 24, Tema.EXITO_TEXTO);
         totalLabel.setFont(Tema.fuenteMono(Font.BOLD, 24));
@@ -372,12 +393,12 @@ public class Ventana extends JFrame {
     }
 
     private JComponent crearSeccionAcciones() {
+        enviarCocina = new Boton("Enviar a Cocina", new Icono(Icono.Tipo.ENVIAR, 18, Tema.TEXTO), Boton.Variante.PRIMARIO);
         generarFactura = new Boton("Generar Factura", new Icono(Icono.Tipo.FACTURA, 18, Color.WHITE), Boton.Variante.EXITO);
         revertirFactura = new Boton("Revertir Factura", new Icono(Icono.Tipo.DESHACER, 18, Tema.TEXTO), Boton.Variante.SECUNDARIO);
-        reiniciarMesa = new Boton("Reiniciar Mesa", new Icono(Icono.Tipo.REINICIAR, 18, Color.WHITE), Boton.Variante.PELIGRO);
 
         JPanel acciones = transparente(new GridLayout(1, 3, 16, 0));
-        for (Boton b : new Boton[]{generarFactura, revertirFactura, reiniciarMesa}) {
+        for (Boton b : new Boton[]{enviarCocina, generarFactura, revertirFactura}) {
             b.setFont(Tema.fuente(Font.BOLD, 15));
             b.setBorder(BorderFactory.createEmptyBorder(15, 18, 15, 18));
             acciones.add(b);
@@ -456,7 +477,7 @@ public class Ventana extends JFrame {
         final Insignia siguiente;
         final JLabel posicion;
 
-        FilaCocina(String plato, String mesa) {
+        FilaCocina(String plato, String mesa, String textoHora, String mesero) {
             super(new GridBagLayout(), null, null, 12, 0);
             setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 12));
 
@@ -469,13 +490,17 @@ public class Ventana extends JFrame {
             lineaNombre.add(Box.createHorizontalStrut(10));
             lineaNombre.add(siguiente);
 
-            JLabel hora = etiqueta(LocalTime.now().format(FORMATO_HORA), Font.PLAIN, 12, Tema.TEXTO_SECUNDARIO);
+            JLabel hora = etiqueta(textoHora, Font.PLAIN, 12, Tema.TEXTO_SECUNDARIO);
             hora.setIcon(new Icono(Icono.Tipo.RELOJ, 13, Tema.TEXTO_SECUNDARIO));
             hora.setIconTextGap(5);
             posicion = etiqueta("", Font.PLAIN, 12, Tema.TEXTO_TENUE);
 
             JPanel detalles = transparente(new FlowLayout(FlowLayout.LEFT, 0, 0));
             detalles.add(hora);
+            if (mesero != null && !mesero.isEmpty()) {
+                detalles.add(Box.createHorizontalStrut(16));
+                detalles.add(etiqueta("Mesero: " + mesero, Font.PLAIN, 12, Tema.TEXTO_SECUNDARIO));
+            }
             detalles.add(Box.createHorizontalStrut(16));
             detalles.add(posicion);
 
@@ -771,6 +796,19 @@ public class Ventana extends JFrame {
         return fila;
     }
 
+    private static Insignia insigniaEstado(String estado) {
+        Insignia insignia;
+        if ("EN_COCINA".equals(estado)) {
+            insignia = new Insignia("EN COCINA", Tema.ACENTO_SUAVE, Tema.ACENTO_HOVER, new Color(0x7A4E0A));
+        } else if ("SERVIDO".equals(estado)) {
+            insignia = new Insignia("SERVIDO", Tema.EXITO_SUAVE, Tema.EXITO_TEXTO, new Color(0x14532D));
+        } else {
+            insignia = new Insignia("PENDIENTE", new Color(0x1E2142), Tema.INFO, new Color(0x3730A3));
+        }
+        insignia.setFont(Tema.fuente(Font.BOLD, 10));
+        return insignia;
+    }
+
     // ============================ AYUDAS VISUALES =============================
 
     private static JPanel transparente(java.awt.LayoutManager layout) {
@@ -886,40 +924,54 @@ public class Ventana extends JFrame {
     /** Una fila de la orden del mesero. */
     private class FilaMesero extends JPanel {
         private final JLabel detalle;
+        private final String textoDetalle;
         private boolean hover;
 
-        FilaMesero(String plato, String precio) {
+        FilaMesero(String plato, String precio, String estado, String textoDetalle) {
             super(new GridBagLayout());
+            this.textoDetalle = textoDetalle;
             setOpaque(false);
             setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createMatteBorder(0, 0, 1, 0, Tema.BORDE),
                     BorderFactory.createEmptyBorder(12, 8, 12, 4)));
 
             JLabel nombre = etiqueta(plato, Font.BOLD, 15, Tema.TEXTO);
+            Insignia insigniaEstado = insigniaEstado(estado);
+            JPanel lineaNombre = transparente(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            lineaNombre.add(nombre);
+            lineaNombre.add(Box.createHorizontalStrut(10));
+            lineaNombre.add(insigniaEstado);
+
             detalle = etiqueta("", Font.PLAIN, 12, Tema.TEXTO_TENUE);
             JPanel info = transparente(new GridLayout(2, 1, 0, 3));
-            info.add(nombre);
+            info.add(lineaNombre);
             info.add(detalle);
 
             JLabel etiquetaPrecio = etiqueta(Tema.formatearPrecio(precio), Font.BOLD, 15, Tema.ACENTO);
             etiquetaPrecio.setFont(Tema.fuenteMono(Font.BOLD, 15));
             etiquetaPrecio.setHorizontalAlignment(SwingConstants.RIGHT);
 
-            Boton quitar = new Boton("", new Icono(Icono.Tipo.BASURA, 17, Tema.PELIGRO_TEXTO), Boton.Variante.ICONO_PELIGRO);
-            quitar.setBorder(BorderFactory.createEmptyBorder(7, 7, 7, 7));
-            quitar.setRadio(8);
-            quitar.setToolTipText("Quitar plato");
-            quitar.addActionListener((ActionEvent evento) -> {
-                int posicion = listaPedidos.getComponentZOrder(this);
-                quitarPedidoMesero(posicion);
-
-                if (quitarPedidoListener != null) {
-                    quitarPedidoListener.actionPerformed(
-                            new ActionEvent(Ventana.this, ActionEvent.ACTION_PERFORMED, String.valueOf(posicion)));
-                }
-            });
             JPanel celdaQuitar = transparente(new GridBagLayout());
-            celdaQuitar.add(quitar);
+            Boton quitar = null;
+            if ("SERVIDO".equals(estado)) {
+                JLabel servido = new JLabel(new Icono(Icono.Tipo.CHECK, 17, Tema.EXITO_TEXTO));
+                servido.setToolTipText("Plato servido");
+                celdaQuitar.add(servido);
+            } else {
+                quitar = new Boton("", new Icono(Icono.Tipo.BASURA, 17, Tema.PELIGRO_TEXTO), Boton.Variante.ICONO_PELIGRO);
+                quitar.setBorder(BorderFactory.createEmptyBorder(7, 7, 7, 7));
+                quitar.setRadio(8);
+                quitar.setToolTipText("EN_COCINA".equals(estado) ? "Cancelar plato (se retira de cocina)" : "Quitar plato");
+                quitar.addActionListener((ActionEvent evento) -> {
+                    // El controlador decide si se puede quitar y vuelve a dibujar la orden
+                    int posicion = listaPedidos.getComponentZOrder(this);
+                    if (quitarPedidoListener != null) {
+                        quitarPedidoListener.actionPerformed(
+                                new ActionEvent(Ventana.this, ActionEvent.ACTION_PERFORMED, String.valueOf(posicion)));
+                    }
+                });
+                celdaQuitar.add(quitar);
+            }
 
             JPanel fila = filaColumnas(info, etiquetaPrecio, celdaQuitar, ANCHO_PRECIO, ANCHO_ACCION);
             GridBagConstraints c = new GridBagConstraints();
@@ -942,11 +994,13 @@ public class Ventana extends JFrame {
                 }
             };
             addMouseListener(resaltar);
-            quitar.addMouseListener(resaltar);
+            if (quitar != null) {
+                quitar.addMouseListener(resaltar);
+            }
         }
 
         void numerar(int numero) {
-            detalle.setText("Plato #" + numero + "  •  Pendiente de facturar");
+            detalle.setText("Plato #" + numero + "  \u2022  " + textoDetalle);
         }
 
         @Override
@@ -1031,15 +1085,41 @@ public class Ventana extends JFrame {
     }
 
     public void agregarPedidoMesero(String plato, String precio) {
-        listaPedidos.add(new FilaMesero(plato, precio));
+        agregarPedidoMesero(plato, precio, "PENDIENTE", "Pendiente de enviar a cocina");
+    }
+
+    /**
+     * @param estado  "PENDIENTE", "EN_COCINA" o "SERVIDO"
+     * @param detalle texto secundario de la fila (por ejemplo, la hora de envio)
+     */
+    public void agregarPedidoMesero(String plato, String precio, String estado, String detalle) {
+        listaPedidos.add(new FilaMesero(plato, precio, estado, detalle));
         actualizarVistaOrden();
     }
 
-    private void quitarPedidoMesero(int posicion) { //Se usa únicamente en esta clase
-        if (posicion >= 0 && posicion < listaPedidos.getComponentCount()) {
-            listaPedidos.remove(posicion);
-            actualizarVistaOrden();
+    /** Cantidad de platos de la mesa en cada estado (se muestra junto al titulo). */
+    public void actualizarResumenMesa(int pendientes, int enCocina, int servidos) {
+        if (pendientes + enCocina + servidos == 0) {
+            resumenMesa.setText("");
+            return;
         }
+        resumenMesa.setText("<html><span style='color:#818CF8'>\u25CF</span> Pendientes <b style='color:#E5E7EB'>"
+                + pendientes + "</b> &nbsp;&nbsp;<span style='color:#F59E0B'>\u25CF</span> En cocina <b style='color:#E5E7EB'>"
+                + enCocina + "</b> &nbsp;&nbsp;<span style='color:#34D399'>\u25CF</span> Servidos <b style='color:#E5E7EB'>"
+                + servidos + "</b></html>");
+    }
+
+    /**
+     * Habilita o bloquea los botones segun el estado de la mesa.
+     * @param motivoFactura explicacion que aparece al pasar el mouse por "Generar Factura"
+     */
+    public void actualizarAcciones(boolean puedeEnviar, boolean puedeFacturar, String motivoFactura) {
+        enviarCocina.setEnabled(puedeEnviar);
+        descartarPendientes.setEnabled(puedeEnviar);
+        generarFactura.setEnabled(puedeFacturar);
+        generarFactura.setToolTipText(motivoFactura);
+        enviarCocina.setToolTipText(puedeEnviar ? "Env\u00eda los platos pendientes a la cola de cocina"
+                : "No hay platos pendientes por enviar");
     }
 
     public void limpiarPedidosMesero() { //Borra todos los platos de la pantalla
@@ -1048,7 +1128,11 @@ public class Ventana extends JFrame {
     }
 
     public void agregarPedidoCocina(String plato, String mesa) {
-        FilaCocina fila = new FilaCocina(plato, mesa);
+        agregarPedidoCocina(plato, mesa, LocalTime.now().format(FORMATO_HORA), "");
+    }
+
+    public void agregarPedidoCocina(String plato, String mesa, String hora, String mesero) {
+        FilaCocina fila = new FilaCocina(plato, mesa, hora, mesero);
         filasCocina.add(fila);
         listaPedidosCocina.add(fila);
         actualizarResumenCocina();
@@ -1169,8 +1253,12 @@ public class Ventana extends JFrame {
         revertirFactura.addActionListener(listener);
     }
 
-    public void alReiniciarMesa(ActionListener listener) {
-        reiniciarMesa.addActionListener(listener);
+    public void alEnviarACocina(ActionListener listener) {
+        enviarCocina.addActionListener(listener);
+    }
+
+    public void alDescartarPendientes(ActionListener listener) {
+        descartarPendientes.addActionListener(listener);
     }
 
     //añade el plato a la cuenta

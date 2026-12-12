@@ -55,6 +55,7 @@ public class RestauranteControlador {
             colaCocina,
             () -> {
                 meseroControlador.refrescarDesplegableMesas();
+                meseroControlador.refrescarVistaMesa();
                 meseroControlador.refrescarPanelEstructuras();
             }
         );
