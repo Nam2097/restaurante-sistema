@@ -1,6 +1,7 @@
 package controlador;
 
 import vista.Ventana;
+import modelo.entidades.DatosNegocio;
 import modelo.entidades.Factura;
 import modelo.entidades.Pedido;
 import modelo.entidades.Pedido.Estado;
@@ -36,6 +37,7 @@ public class PanelMeseroControlador {
     private int cantidadMesas;
     private boolean actualizandoVistaMesas;
     private ArrayList<Factura> registroFacturas; // historial completo (incluye revertidas)
+    private FacturaControlador facturaControlador;
 
     private static final DateTimeFormatter FORMATO_HORA =
             DateTimeFormatter.ofPattern("hh:mm:ss a", new Locale("es", "CO"));
@@ -56,6 +58,7 @@ public class PanelMeseroControlador {
         this.cantidadMesas = cantidadMesas;
         this.actualizandoVistaMesas = false;
         this.registroFacturas = new ArrayList<>();
+        this.facturaControlador = new FacturaControlador();
 
         for (int i = 1; i <= cantidadMesas; i++) {
             ordenesPorMesa.put(i, new ArrayList<>());
@@ -120,6 +123,18 @@ public class PanelMeseroControlador {
             @Override
             public void actionPerformed(ActionEvent e) {
                 revertirFactura();
+            }
+        });
+
+        // Boton "Ver" del historial: el comando es la posicion (0 = la mas reciente)
+        vista.alVerFactura(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                int posicion = Integer.parseInt(e.getActionCommand());
+                int indice = registroFacturas.size() - 1 - posicion;
+                if (indice >= 0 && indice < registroFacturas.size()) {
+                    mostrarFactura(registroFacturas.get(indice));
+                }
             }
         });
     }
@@ -272,17 +287,14 @@ public class PanelMeseroControlador {
             return;
         }
 
-        int numeroMesa = obtenerNumeroMesaActual();
-        double totalFactura = 0.0;
-        for (Pedido pedido : orden) {
-            totalFactura += pedido.getPlato().getPrecio();
-        }
-
         Factura nuevaFactura = new Factura();
-        nuevaFactura.setNumeroMesa(numeroMesa);
-        nuevaFactura.setTotalPagado(totalFactura);
+        nuevaFactura.setNumeroMesa(obtenerNumeroMesaActual());
         nuevaFactura.setOrden(new ArrayList<>(orden));
         nuevaFactura.setMesero(vista.obtenerMeseroSeleccionado());
+
+        // Calcula totales con impuesto, guarda en la BD y escribe el archivo HTML
+        facturaControlador.emitir(nuevaFactura);
+
         historialFacturas.push(nuevaFactura);
         registroFacturas.add(nuevaFactura);
 
@@ -290,6 +302,15 @@ public class PanelMeseroControlador {
         refrescarVistaMesa();
         refrescarDesplegableMesas();
         refrescarPanelEstructuras();
+
+        mostrarFactura(nuevaFactura);
+    }
+
+    private void mostrarFactura(Factura factura) {
+        String titulo = (factura.isRevertida() ? "Factura anulada " : "Factura ") + factura.getCodigo()
+                + "  \u2022  Mesa " + factura.getNumeroMesa();
+        vista.mostrarFactura(titulo, facturaControlador.generarHTML(factura),
+                factura.getRutaArchivo(), factura.estaGuardadaEnBD(), factura.isRevertida());
     }
 
     /** Saca la ultima factura de la pila y devuelve sus platos (servidos) a la mesa. */
@@ -300,7 +321,7 @@ public class PanelMeseroControlador {
         }
 
         Factura ultimaFactura = historialFacturas.pop();
-        ultimaFactura.setRevertida(true);
+        facturaControlador.anular(ultimaFactura);   // ANULADA en la BD y en el archivo
 
         int mesaRevertida = ultimaFactura.getNumeroMesa();
         ArrayList<Pedido> ordenMesa = ordenesPorMesa.get(mesaRevertida);
@@ -322,9 +343,9 @@ public class PanelMeseroControlador {
 
         JOptionPane.showMessageDialog(
             vista,
-            "Factura de la Mesa " + mesaRevertida
-                + " ($" + String.format("%.2f", ultimaFactura.getTotalPagado()) + ") revertida.\n"
-                + "Sus platos volvieron a la mesa: puede agregar más o volver a facturar."
+            "Factura " + ultimaFactura.getCodigo() + " de la Mesa " + mesaRevertida
+                + " (" + vista.formatearPrecio(ultimaFactura.getTotalPagado()) + ") anulada.\n"
+                + "Sus platos volvieron a la mesa: puede agregar m\u00e1s o volver a facturar."
         );
     }
 
@@ -367,7 +388,7 @@ public class PanelMeseroControlador {
         ArrayList<Pedido> orden = obtenerOrdenMesaActual();
         vista.limpiarPedidosMesero();
 
-        double total = 0.0;
+        double subtotal = 0.0;
         for (Pedido pedido : orden) {
             String detalle;
             switch (pedido.getEstado()) {
@@ -384,9 +405,14 @@ public class PanelMeseroControlador {
             vista.agregarPedidoMesero(pedido.getPlato().getNombre(),
                     String.format("%.2f", pedido.getPlato().getPrecio()),
                     pedido.getEstado().name(), detalle);
-            total += pedido.getPlato().getPrecio();
+            subtotal += pedido.getPlato().getPrecio();
         }
-        vista.actualizarTotal(String.format("%.2f", total));
+        // Mismo calculo que la factura (ver Factura.calcularTotales)
+        Factura estimada = new Factura();
+        estimada.setOrden(orden);
+        estimada.calcularTotales();
+        vista.actualizarTotales(estimada.getSubtotal(), estimada.getImpuesto(), estimada.getTotalPagado(),
+                DatosNegocio.etiquetaImpuesto());
 
         int pendientes = contarPorEstado(orden, Estado.PENDIENTE);
         int enCocina = contarPorEstado(orden, Estado.EN_COCINA);
@@ -469,7 +495,7 @@ public class PanelMeseroControlador {
         for (int i = 0; i < tamPila; i++) {
             Factura f = historialFacturas.obtenerDesdeTope(i);
             int cantidadPlatos = (f.getOrden() == null) ? 0 : f.getOrden().size();
-            titulos[i] = "Factura Mesa " + f.getNumeroMesa();
+            titulos[i] = f.getCodigo() + "  \u2022  Mesa " + f.getNumeroMesa();
             detalles[i] = "Mesero: " + f.getMesero() + "  •  " + cantidadPlatos
                     + (cantidadPlatos == 1 ? " plato" : " platos") + "  •  " + f.getFechaHora().format(FORMATO_HORA);
             totales[i] = String.valueOf(f.getTotalPagado());
@@ -481,7 +507,8 @@ public class PanelMeseroControlador {
             Factura f = historialFacturas.getDato(i);
             if (f != null) {
                 celdasPila[i] = "M" + f.getNumeroMesa();
-                detallesPila[i] = "Factura Mesa " + f.getNumeroMesa() + " - $" + String.format("%.0f", f.getTotalPagado());
+                detallesPila[i] = f.getCodigo() + " (Mesa " + f.getNumeroMesa() + ") - "
+                        + vista.formatearPrecio(f.getTotalPagado());
             }
         }
         vista.mostrarPila(titulos, detalles, totales, celdasPila, detallesPila,
@@ -501,6 +528,7 @@ public class PanelMeseroControlador {
                 }
             }
             filas[i] = new String[]{
+                f.getCodigo(),
                 "Mesa " + f.getNumeroMesa(),
                 f.getMesero(),
                 platos.toString(),

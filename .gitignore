@@ -17,3 +17,6 @@ nbdist/
 # Archivos del sistema operativo
 .DS_Store
 Thumbs.db
+
+# Facturas generadas por el programa (se guardan en la base de datos)
+facturas/

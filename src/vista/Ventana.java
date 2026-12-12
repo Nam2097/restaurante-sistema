@@ -82,6 +82,7 @@ public class Ventana extends JFrame {
     private JLabel textoOrdenVacia;
     private JLabel tituloOrden;
     private JLabel totalLabel;
+    private JLabel detalleTotales;
     private JComboBox<String> selectorPlato;
     private Boton agregarPlato;
     private ActionListener quitarPedidoListener;
@@ -99,6 +100,7 @@ public class Ventana extends JFrame {
     private JLabel resumenCocina;
     private final ArrayList<FilaCocina> filasCocina = new ArrayList<>();
     private ActionListener pedidoCompletadoListener;
+    private ActionListener verFacturaListener;
 
     // Panel estructuras (Cola y Pila)
     private ArregloVisual arregloCola;
@@ -384,7 +386,14 @@ public class Ventana extends JFrame {
         JPanel agregarCentrado = transparente(new GridBagLayout());
         agregarCentrado.add(agregar);
         pie.add(agregarCentrado, BorderLayout.WEST);
-        pie.add(cajaTotal, BorderLayout.EAST);
+        detalleTotales = etiqueta("", Font.PLAIN, 12, Tema.TEXTO_SECUNDARIO);
+        detalleTotales.setHorizontalAlignment(SwingConstants.RIGHT);
+        JPanel bloqueTotal = transparente(new FlowLayout(FlowLayout.RIGHT, 14, 0));
+        bloqueTotal.add(detalleTotales);
+        bloqueTotal.add(cajaTotal);
+        JPanel bloqueTotalCentrado = transparente(new GridBagLayout());
+        bloqueTotalCentrado.add(bloqueTotal);
+        pie.add(bloqueTotalCentrado, BorderLayout.EAST);
 
         tarjeta.add(cabecera, BorderLayout.NORTH);
         tarjeta.add(contenedorOrden, BorderLayout.CENTER);
@@ -621,7 +630,7 @@ public class Ventana extends JFrame {
         cabeceraHistorial.add(tituloHistorial, BorderLayout.WEST);
         cabeceraHistorial.add(resumenHistorial, BorderLayout.EAST);
 
-        JPanel columnas = filaHistorial(new String[]{"MESA", "MESERO", "PLATOS", "HORA", "TOTAL", "ESTADO"}, true, false);
+        JPanel columnas = filaHistorial(new String[]{"NO.", "MESA", "MESERO", "PLATOS", "HORA", "TOTAL", "ESTADO", ""}, true, false, -1);
         columnas.setOpaque(true);
         columnas.setBackground(Tema.FONDO);
 
@@ -747,49 +756,74 @@ public class Ventana extends JFrame {
         return etiqueta;
     }
 
-    private static final int[] ANCHOS_HISTORIAL = {90, 150, 0, 130, 120, 110};
+    // No. | Mesa | Mesero | Platos (se estira) | Hora | Total | Estado | Ver
+    private static final int[] ANCHOS_HISTORIAL = {110, 70, 110, 0, 120, 110, 100, 44};
 
-    private static JPanel filaHistorial(String[] valores, boolean encabezado, boolean revertida) {
+    /** @param indice posicion de la fila (0 = mas reciente) o -1 para el encabezado */
+    private JPanel filaHistorial(String[] valores, boolean encabezado, boolean revertida, int indice) {
         JPanel fila = transparente(new GridBagLayout());
         fila.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, Tema.BORDE),
-                BorderFactory.createEmptyBorder(encabezado ? 9 : 10, 12, encabezado ? 9 : 10, 12)));
+                BorderFactory.createEmptyBorder(encabezado ? 9 : 6, 12, encabezado ? 9 : 6, 8)));
         GridBagConstraints c = new GridBagConstraints();
         c.gridy = 0;
         c.fill = GridBagConstraints.HORIZONTAL;
         for (int i = 0; i < valores.length; i++) {
             JComponent celda;
-            boolean alDerecha = (i == 4);
+            boolean alDerecha = (i == 5);
             if (encabezado) {
                 celda = encabezadoColumna(valores[i], alDerecha ? SwingConstants.RIGHT : SwingConstants.LEFT);
-            } else if (i == 5) {
+            } else if (i == 6) {
                 Insignia estado = revertida
-                        ? new Insignia("Revertida", new Color(0x3B1322), Tema.PELIGRO_TEXTO, null)
+                        ? new Insignia("Anulada", new Color(0x3B1322), Tema.PELIGRO_TEXTO, null)
                         : new Insignia("Emitida", Tema.EXITO_SUAVE, Tema.EXITO_TEXTO, null);
                 JPanel contenedor = transparente(new FlowLayout(FlowLayout.LEFT, 0, 0));
                 contenedor.add(estado);
                 celda = contenedor;
+            } else if (i == 7) {
+                Boton ver = new Boton("", new Icono(Icono.Tipo.FACTURA, 16, Tema.TEXTO_SECUNDARIO), Boton.Variante.FANTASMA);
+                ver.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
+                ver.setRadio(8);
+                ver.setToolTipText("Ver / imprimir factura");
+                ver.addActionListener(e -> {
+                    if (verFacturaListener != null) {
+                        verFacturaListener.actionPerformed(
+                                new ActionEvent(Ventana.this, ActionEvent.ACTION_PERFORMED, String.valueOf(indice)));
+                    }
+                });
+                JPanel contenedor = transparente(new FlowLayout(FlowLayout.CENTER, 0, 0));
+                contenedor.add(ver);
+                celda = contenedor;
             } else {
-                Color color = (i == 4) ? (revertida ? Tema.TEXTO_TENUE : Tema.EXITO_TEXTO)
-                        : (i == 0 ? Tema.TEXTO : Tema.TEXTO_SECUNDARIO);
-                JLabel l = etiqueta(valores[i], (i == 0 || i == 4) ? Font.BOLD : Font.PLAIN, 13, color);
-                if (i == 3 || i == 4) {
-                    l.setFont(Tema.fuenteMono(i == 4 ? Font.BOLD : Font.PLAIN, 13));
+                Color color;
+                if (i == 5) {
+                    color = revertida ? Tema.TEXTO_TENUE : Tema.EXITO_TEXTO;
+                } else if (i == 0) {
+                    color = revertida ? Tema.TEXTO_TENUE : Tema.ACENTO_HOVER;
+                } else if (i == 1) {
+                    color = Tema.TEXTO;
+                } else {
+                    color = Tema.TEXTO_SECUNDARIO;
+                }
+                JLabel l = etiqueta(valores[i], (i <= 1 || i == 5) ? Font.BOLD : Font.PLAIN, 13, color);
+                if (i == 0 || i == 4 || i == 5) {
+                    l.setFont(Tema.fuenteMono((i == 4) ? Font.PLAIN : Font.BOLD, 13));
                 }
                 l.setHorizontalAlignment(alDerecha ? SwingConstants.RIGHT : SwingConstants.LEFT);
-                l.setToolTipText(i == 2 ? valores[i] : null);
+                l.setToolTipText(i == 3 ? valores[i] : null);
                 celda = l;
             }
             c.gridx = i;
             c.weightx = ANCHOS_HISTORIAL[i] == 0 ? 1 : 0;
+            int alto = Math.max(celda.getPreferredSize().height, 30);
             if (ANCHOS_HISTORIAL[i] > 0) {
                 int ancho = ANCHOS_HISTORIAL[i];
-                celda.setPreferredSize(new Dimension(ancho, celda.getPreferredSize().height));
-                celda.setMinimumSize(new Dimension(ancho, celda.getPreferredSize().height));
+                celda.setPreferredSize(new Dimension(ancho, alto));
+                celda.setMinimumSize(new Dimension(ancho, alto));
             } else {
-                celda.setPreferredSize(new Dimension(50, celda.getPreferredSize().height));
+                celda.setPreferredSize(new Dimension(50, alto));
             }
-            c.insets = new Insets(0, (i == 5) ? 20 : 0, 0, (i == 2) ? 16 : 0);
+            c.insets = new Insets(0, (i == 6) ? 16 : 0, 0, (i == 3) ? 16 : 0);
             fila.add(celda, c);
         }
         fila.setMaximumSize(new Dimension(Integer.MAX_VALUE, fila.getPreferredSize().height));
@@ -1208,32 +1242,54 @@ public class Ventana extends JFrame {
         listaPila.repaint();
     }
 
-    /** Cada fila: {mesa, mesero, platos, hora, total, estado}. Estado "Revertida" o "Emitida". */
+    /**
+     * Cada fila: {codigo, mesa, mesero, platos, hora, total, estado}.
+     * Estado "Revertida" (se muestra como Anulada) o "Emitida". La fila 0 es la mas reciente.
+     */
     public void mostrarHistorial(String[][] filas) {
         listaHistorial.removeAll();
         if (filas.length == 0) {
-            listaHistorial.add(mensajeListaVacia("Aún no se han emitido facturas."));
+            listaHistorial.add(mensajeListaVacia("A\u00fan no se han emitido facturas."));
         }
         int emitidas = 0;
         double totalVendido = 0;
-        for (String[] f : filas) {
-            boolean revertida = "Revertida".equalsIgnoreCase(f[5]);
-            String[] valores = {f[0], f[1], f[2], f[3], Tema.formatearPrecio(f[4]), f[5]};
-            listaHistorial.add(filaHistorial(valores, false, revertida));
+        for (int i = 0; i < filas.length; i++) {
+            String[] f = filas[i];
+            boolean revertida = "Revertida".equalsIgnoreCase(f[6]);
+            String[] valores = {f[0], f[1], f[2], f[3], f[4], Tema.formatearPrecio(f[5]), f[6], ""};
+            listaHistorial.add(filaHistorial(valores, false, revertida, i));
             if (!revertida) {
                 emitidas++;
                 try {
-                    totalVendido += Double.parseDouble(f[4].replace(',', '.'));
+                    totalVendido += Double.parseDouble(f[5].replace(',', '.'));
                 } catch (NumberFormatException ignorada) {
                     // Si el total no es numerico no se suma al resumen
                 }
             }
         }
         resumenHistorial.setText("<html>" + emitidas + " vigente" + (emitidas == 1 ? "" : "s")
-                + " &nbsp;•&nbsp; Total vendido: <b style='color:#34D399'>"
+                + " &nbsp;\u2022&nbsp; Total vendido: <b style='color:#34D399'>"
                 + Tema.formatearPrecio(totalVendido) + "</b></html>");
         listaHistorial.revalidate();
         listaHistorial.repaint();
+    }
+
+    /** Abre la vista previa de una factura (con botones para imprimir o abrir en el navegador). */
+    public void mostrarFactura(String titulo, String html, String rutaArchivo, boolean guardadaEnBD, boolean anulada) {
+        new DialogoFactura(this, titulo, html, rutaArchivo, guardadaEnBD, anulada).setVisible(true);
+    }
+
+    /** Formato de dinero de la interfaz: $ 32.000 */
+    public String formatearPrecio(double valor) {
+        return Tema.formatearPrecio(valor);
+    }
+
+    /** Muestra el subtotal, el impuesto y el total de la mesa seleccionada. */
+    public void actualizarTotales(double subtotal, double impuesto, double total, String etiquetaImpuesto) {
+        totalLabel.setText(Tema.formatearPrecio(total));
+        detalleTotales.setText("<html><div style='text-align:right'>Subtotal <b style='color:#E5E7EB'>"
+                + Tema.formatearPrecio(subtotal) + "</b><br>" + etiquetaImpuesto + " <b style='color:#E5E7EB'>"
+                + Tema.formatearPrecio(impuesto) + "</b></div></html>");
     }
 
     /** Muestra cuantas facturas hay en la pila en el boton "Revertir Factura". */
@@ -1280,6 +1336,10 @@ public class Ventana extends JFrame {
 
     public void alQuitarPedido(ActionListener listener) {
         quitarPedidoListener = listener;
+    }
+
+    public void alVerFactura(ActionListener listener) {
+        verFacturaListener = listener;
     }
 
     public void alCompletarPedido(ActionListener listener) {
