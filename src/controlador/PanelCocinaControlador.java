@@ -51,6 +51,7 @@ public class PanelCocinaControlador {
                     && actual.getNumeroMesa() == numeroMesa
                     && actual.getPlato().getNombre().equalsIgnoreCase(nombrePlato)) {
                 eliminado = true;
+                actual.setEstado(Pedido.Estado.SERVIDO);   // la mesa ve el plato como servido
                 System.out.println("Pedido completado y eliminado de la cola -> Mesa "
                         + numeroMesa + ": " + nombrePlato);
             } else {

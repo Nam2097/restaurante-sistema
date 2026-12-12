@@ -63,4 +63,32 @@ public class Cola<T>{
         T salida=datos[indice];
         return salida;
     }
+
+    // ---- Metodos de solo lectura para visualizar la estructura (no la modifican) ----
+
+    public int getTamagno(){
+        return tamagno;
+    }
+
+    public int getCapacidad(){
+        return datos.length;
+    }
+
+    /** Indice del arreglo donde esta el frente (proximo en salir). */
+    public int getIndiceFrente(){
+        return frente;
+    }
+
+    /** Indice del arreglo donde se insertara el proximo elemento. */
+    public int getIndiceFin(){
+        return cola;
+    }
+
+    /** Elemento en la posicion logica i (0 = frente). O(1). */
+    public T obtenerEnPosicion(int i){
+        if(i<0 || i>=tamagno){
+            throw new IndexOutOfBoundsException("Posicion fuera de la cola: "+i);
+        }
+        return datos[(frente+i)%datos.length];
+    }
 }
