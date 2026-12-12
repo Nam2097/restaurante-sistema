@@ -28,13 +28,13 @@ public class ProductosBD {
                 }
             }
         } catch (SQLException e) {
-            System.err.println("Error al cargar productos: " + e.getMessage());
+            throw new IllegalStateException("No se pudieron cargar los productos.", e);
         }
 
         return productos;
     }
 
-    public int guardarProducto(Plato plato) {
+    public int guardarProducto(Plato plato) { //
         String sql = "INSERT INTO productos (nombre, precio) VALUES (?, ?) RETURNING id";
         try {
             Connection conn = ConexionBD.obtenerConexion();
@@ -48,9 +48,41 @@ public class ProductosBD {
                 }
             }
         } catch (SQLException e) {
-            System.err.println("Error al guardar producto: " + e.getMessage());
+            throw new IllegalStateException("No se pudo guardar el producto.", e);
         }
         return -1;
+    }
+
+    public boolean existeProducto(int id) {
+        String sql = "SELECT 1 FROM productos WHERE id = ?";
+
+        try {
+            Connection conn = ConexionBD.obtenerConexion();
+            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setInt(1, id);
+                try (ResultSet rs = pstmt.executeQuery()) {
+                    return rs.next();
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("No se pudo verificar el producto.", e);
+        }
+    }
+
+    public boolean actualizarProducto(int id, String nombre, double precio) {
+        String sql = "UPDATE productos SET nombre = ?, precio = ? WHERE id = ?";
+
+        try {
+            Connection conn = ConexionBD.obtenerConexion();
+            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setString(1, nombre);
+                pstmt.setDouble(2, precio);
+                pstmt.setInt(3, id);
+                return pstmt.executeUpdate() > 0;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("No se pudo actualizar el producto.", e);
+        }
     }
 
     public boolean eliminarProducto(int id) {

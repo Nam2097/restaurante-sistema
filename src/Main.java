@@ -26,7 +26,9 @@ public class Main {
 
         //LOGIN
         LoginControlador login = new LoginControlador();
-        login.iniciar();
+        if (!login.iniciar()) {
+            return;
+        }
 
 
         // Inicializar la interfaz gráfica 

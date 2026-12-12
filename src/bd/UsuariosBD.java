@@ -44,7 +44,7 @@ public class UsuariosBD {
                 }
             }
         } catch (SQLException e) {
-            System.err.println("Error al cargar usuarios en el AVL: " + e.getMessage());
+            throw new IllegalStateException("No se pudieron cargar los usuarios.", e);
         }
 
         return usuarios;
@@ -64,8 +64,65 @@ public class UsuariosBD {
                 return pstmt.executeUpdate() > 0;
             }
         } catch (SQLException e) {
-            System.err.println("Error al guardar usuario: " + e.getMessage());
-            return false;
+            throw new IllegalStateException("No se pudo guardar el usuario.", e);
+        }
+    }
+
+    public boolean existeUsuario(int usuarioId) {
+        return existeRegistro("usuarios", usuarioId);
+    }
+
+    public boolean existeRol(int rolId) {
+        return existeRegistro("roles", rolId);
+    }
+
+    public boolean existePermiso(int permisoId) {
+        return existeRegistro("permisos", permisoId);
+    }
+
+    private boolean existeRegistro(String tabla, int id) {
+        String sql = "SELECT 1 FROM " + tabla + " WHERE id = ?";
+
+        try {
+            Connection conn = ConexionBD.obtenerConexion();
+            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setInt(1, id);
+                try (ResultSet rs = pstmt.executeQuery()) {
+                    return rs.next();
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("No se pudo verificar el registro.", e);
+        }
+    }
+
+    public boolean actualizarNombreUsuario(int usuarioId, String username) {
+        String sql = "UPDATE usuarios SET username = ? WHERE id = ?";
+
+        try {
+            Connection conn = ConexionBD.obtenerConexion();
+            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setString(1, username);
+                pstmt.setInt(2, usuarioId);
+                return pstmt.executeUpdate() > 0;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("No se pudo actualizar el nombre del usuario.", e);
+        }
+    }
+
+    public boolean actualizarPasswordUsuario(int usuarioId, String passwordHash) {
+        String sql = "UPDATE usuarios SET password_hash = ? WHERE id = ?";
+
+        try {
+            Connection conn = ConexionBD.obtenerConexion();
+            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setString(1, passwordHash);
+                pstmt.setInt(2, usuarioId);
+                return pstmt.executeUpdate() > 0;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("No se pudo actualizar la contraseña del usuario.", e);
         }
     }
 
@@ -110,10 +167,90 @@ public class UsuariosBD {
                 }
             }
         } catch (SQLException e) {
-            System.err.println("Error al obtener roles y permisos: " + e.getMessage());
+            throw new IllegalStateException("No se pudieron cargar los roles y permisos.", e);
         }
 
         return roles;
+    }
+
+    public ArrayList<Usuario> obtenerUsuarios() {
+        ArrayList<Usuario> usuarios = new ArrayList<>();
+        String sql = """
+            SELECT u.id, u.username, r.id AS rol_id, r.nombre_rol
+            FROM usuarios u
+            LEFT JOIN roles r ON u.rol_id = r.id
+            ORDER BY u.id
+            """;
+
+        try {
+            Connection conn = ConexionBD.obtenerConexion();
+            try (PreparedStatement pstmt = conn.prepareStatement(sql);
+                 ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    int rolId = rs.getInt("rol_id");
+                    Rol rol = rs.wasNull() ? null : new Rol(rolId, rs.getString("nombre_rol"));
+                    usuarios.add(new Usuario(
+                        rs.getInt("id"),
+                        rs.getString("username"),
+                        null,
+                        rol
+                    ));
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("No se pudieron cargar los usuarios.", e);
+        }
+
+        return usuarios;
+    }
+
+    public ArrayList<Permiso> obtenerPermisos() {
+        ArrayList<Permiso> permisos = new ArrayList<>();
+        String sql = "SELECT id, nombre FROM permisos ORDER BY id";
+
+        try {
+            Connection conn = ConexionBD.obtenerConexion();
+            try (PreparedStatement pstmt = conn.prepareStatement(sql);
+                 ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    permisos.add(new Permiso(rs.getInt("id"), rs.getString("nombre")));
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("No se pudieron cargar los permisos.", e);
+        }
+
+        return permisos;
+    }
+
+    public boolean actualizarNombreRol(int rolId, String nombreRol) {
+        String sql = "UPDATE roles SET nombre_rol = ? WHERE id = ?";
+
+        try {
+            Connection conn = ConexionBD.obtenerConexion();
+            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setString(1, nombreRol);
+                pstmt.setInt(2, rolId);
+                return pstmt.executeUpdate() > 0;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("No se pudo actualizar el nombre del rol.", e);
+        }
+    }
+
+    public boolean actualizarNombrePermiso(int permisoId, String nombrePermiso) {
+        String sql = "UPDATE permisos SET nombre = ? WHERE id = ?";
+
+        try {
+            Connection conn = ConexionBD.obtenerConexion();
+            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setString(1, nombrePermiso);
+                pstmt.setInt(2, permisoId);
+                return pstmt.executeUpdate() > 0;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("No se pudo actualizar el nombre del permiso.", e);
+        }
     }
 
     public int guardarRol(String nombreRol) {
@@ -131,12 +268,12 @@ public class UsuariosBD {
                 }
             }
         } catch (SQLException e) {
-            System.err.println("Error al guardar rol: " + e.getMessage());
+            throw new IllegalStateException("No se pudo guardar el rol.", e);
         }
         return -1;
     }
 
-    // Guarda un permiso y devuelve el ID generado por PostgreSQL (-1 si ya existía o falló)
+    // Guarda un permiso y devuelve su ID; los errores SQL se reportan como IllegalStateException.
     public int guardarPermiso(String nombrePermiso) {
         String sql = """
             INSERT INTO permisos (nombre) VALUES (?)
@@ -155,7 +292,7 @@ public class UsuariosBD {
                 }
             }
         } catch (SQLException e) {
-            System.err.println("Error al guardar permiso: " + e.getMessage());
+            throw new IllegalStateException("No se pudo guardar el permiso.", e);
         }
         return -1;
     }
@@ -172,8 +309,7 @@ public class UsuariosBD {
                 return pstmt.executeUpdate() > 0;
             }
         } catch (SQLException e) {
-            System.err.println("Error al asignar permiso al rol: " + e.getMessage());
-            return false;
+            throw new IllegalStateException("No se pudo asignar el permiso al rol.", e);
         }
     }
 
@@ -189,8 +325,7 @@ public class UsuariosBD {
                 return pstmt.executeUpdate() > 0;
             }
         } catch (SQLException e) {
-            System.err.println("Error al asignar rol al usuario: " + e.getMessage());
-            return false;
+            throw new IllegalStateException("No se pudo asignar el rol al usuario.", e);
         }
     }
 }
