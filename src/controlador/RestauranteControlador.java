@@ -53,7 +53,10 @@ public class RestauranteControlador {
         this.cocinaControlador = new PanelCocinaControlador(
             this.ventanaPrincipal,
             colaCocina,
-            () -> meseroControlador.refrescarDesplegableMesas()
+            () -> {
+                meseroControlador.refrescarDesplegableMesas();
+                meseroControlador.refrescarPanelEstructuras();
+            }
         );
     }
 }

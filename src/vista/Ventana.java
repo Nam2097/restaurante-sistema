@@ -11,6 +11,7 @@ import java.awt.Graphics;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
@@ -32,6 +33,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingConstants;
 import javax.swing.UIManager;
+import vista.componentes.ArregloVisual;
 import vista.componentes.Boton;
 import vista.componentes.ComboOscuro;
 import vista.componentes.EstiloScroll;
@@ -61,10 +63,12 @@ public class Ventana extends JFrame {
     private CardLayout tarjetasPaneles;
     private Boton navMesero;
     private Boton navCocina;
+    private Boton navEstructuras;
 
     // Paneles
     private JPanel panelMesero;
     private JPanel panelCocina;
+    private JPanel panelEstructuras;
 
     // Panel mesero
     private JComboBox<String> meseroBtn;
@@ -94,6 +98,16 @@ public class Ventana extends JFrame {
     private final ArrayList<FilaCocina> filasCocina = new ArrayList<>();
     private ActionListener pedidoCompletadoListener;
 
+    // Panel estructuras (Cola y Pila)
+    private ArregloVisual arregloCola;
+    private ArregloVisual arregloPila;
+    private JLabel datosCola;
+    private JLabel datosPila;
+    private JPanel listaCola;
+    private JPanel listaPila;
+    private JPanel listaHistorial;
+    private JLabel resumenHistorial;
+
 
     public Ventana() {
         configurarAparienciaGlobal();
@@ -109,12 +123,14 @@ public class Ventana extends JFrame {
 
         iniciarPanelMesero();
         iniciarPanelCocina();
+        iniciarPanelEstructuras();
 
         tarjetasPaneles = new CardLayout();
         contenedorPaneles = new JPanel(tarjetasPaneles);
         contenedorPaneles.setOpaque(false);
         contenedorPaneles.add(panelMesero, "mesero");
         contenedorPaneles.add(panelCocina, "cocina");
+        contenedorPaneles.add(panelEstructuras, "estructuras");
 
         raiz.add(crearEncabezado(), BorderLayout.NORTH);
         raiz.add(contenedorPaneles, BorderLayout.CENTER);
@@ -186,16 +202,19 @@ public class Ventana extends JFrame {
         // Navegacion entre paneles
         navMesero = new Boton("Panel Mesero", new Icono(Icono.Tipo.CUBIERTOS, 16, Tema.TEXTO), Boton.Variante.FANTASMA);
         navCocina = new Boton("Panel Cocina", new Icono(Icono.Tipo.COCINA, 16, Tema.TEXTO), Boton.Variante.FANTASMA);
-        for (Boton b : new Boton[]{navMesero, navCocina}) {
+        navEstructuras = new Boton("Cola y Pila", new Icono(Icono.Tipo.PILA, 16, Tema.TEXTO), Boton.Variante.FANTASMA);
+        for (Boton b : new Boton[]{navMesero, navCocina, navEstructuras}) {
             b.setRadio(10);
             b.setBorder(BorderFactory.createEmptyBorder(9, 16, 9, 16));
         }
         navMesero.addActionListener(e -> mostrarPanel("mesero"));
         navCocina.addActionListener(e -> mostrarPanel("cocina"));
+        navEstructuras.addActionListener(e -> mostrarPanel("estructuras"));
 
         Tarjeta navegacion = new Tarjeta(new FlowLayout(FlowLayout.RIGHT, 4, 0), Tema.FONDO, Tema.BORDE, 14, 5);
         navegacion.add(navMesero);
         navegacion.add(navCocina);
+        navegacion.add(navEstructuras);
 
         JPanel derecha = transparente(new GridBagLayout());
         derecha.add(navegacion);
@@ -221,6 +240,7 @@ public class Ventana extends JFrame {
         tarjetasPaneles.show(contenedorPaneles, nombre);
         navMesero.setSeleccionado(nombre.equals("mesero"));
         navCocina.setSeleccionado(nombre.equals("cocina"));
+        navEstructuras.setSeleccionado(nombre.equals("estructuras"));
     }
 
     // ============================== PANEL MESERO ==============================
@@ -531,6 +551,226 @@ public class Ventana extends JFrame {
         }
     }
 
+
+    // ============================ PANEL ESTRUCTURAS ===========================
+
+    private void iniciarPanelEstructuras() {
+        panelEstructuras = transparente(new BorderLayout(0, 16));
+        panelEstructuras.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+
+        // --- Cola ---
+        arregloCola = new ArregloVisual();
+        arregloCola.setColorOcupada(Tema.EXITO_HOVER);
+        datosCola = etiqueta("", Font.PLAIN, 12, Tema.TEXTO_SECUNDARIO);
+        listaCola = listaVertical();
+        JComponent tarjetaCola = crearTarjetaEstructura(
+                Tema.EXITO_TEXTO,
+                "Cola circular (FIFO) — Pedidos de cocina",
+                "<html>El primer pedido en entrar es el primero en ser despachado (<b>FIFO</b>). "
+                        + "Encolar y desencolar: <b>O(1)</b>.</html>",
+                datosCola, arregloCola, "ELEMENTOS EN LA COLA (DE FRENTE A FIN)", listaCola);
+
+        // --- Pila ---
+        arregloPila = new ArregloVisual();
+        arregloPila.setColorOcupada(Tema.ACENTO);
+        datosPila = etiqueta("", Font.PLAIN, 12, Tema.TEXTO_SECUNDARIO);
+        listaPila = listaVertical();
+        JComponent tarjetaPila = crearTarjetaEstructura(
+                Tema.ACENTO,
+                "Pila (LIFO) — Facturas y reversión",
+                "<html>La última factura generada queda en el tope y es la primera en revertirse (<b>LIFO</b>). "
+                        + "Push y pop: <b>O(1)</b>.</html>",
+                datosPila, arregloPila, "ELEMENTOS EN LA PILA (DESDE EL TOPE)", listaPila);
+
+        JPanel fila = transparente(new GridLayout(1, 2, 16, 0));
+        fila.add(tarjetaCola);
+        fila.add(tarjetaPila);
+
+        // --- Historial ---
+        Tarjeta historial = new Tarjeta(new BorderLayout(0, 10), Tema.SUPERFICIE, Tema.BORDE, 16, 18);
+        JLabel tituloHistorial = etiqueta("Registro histórico de facturas emitidas", Font.BOLD, 16, Tema.TEXTO);
+        tituloHistorial.setIcon(new Icono(Icono.Tipo.FACTURA, 18, Tema.EXITO_TEXTO));
+        tituloHistorial.setIconTextGap(10);
+        resumenHistorial = etiqueta("", Font.PLAIN, 12, Tema.TEXTO_SECUNDARIO);
+        JPanel cabeceraHistorial = transparente(new BorderLayout());
+        cabeceraHistorial.add(tituloHistorial, BorderLayout.WEST);
+        cabeceraHistorial.add(resumenHistorial, BorderLayout.EAST);
+
+        JPanel columnas = filaHistorial(new String[]{"MESA", "MESERO", "PLATOS", "HORA", "TOTAL", "ESTADO"}, true, false);
+        columnas.setOpaque(true);
+        columnas.setBackground(Tema.FONDO);
+
+        listaHistorial = listaVertical();
+        JPanel envoltura = transparente(new BorderLayout());
+        envoltura.add(listaHistorial, BorderLayout.NORTH);
+        JScrollPane scroll = new JScrollPane(envoltura);
+        EstiloScroll.aplicar(scroll);
+
+        JPanel tabla = transparente(new BorderLayout());
+        tabla.add(columnas, BorderLayout.NORTH);
+        tabla.add(scroll, BorderLayout.CENTER);
+
+        historial.add(cabeceraHistorial, BorderLayout.NORTH);
+        historial.add(tabla, BorderLayout.CENTER);
+        historial.setPreferredSize(new Dimension(100, 230));
+
+        panelEstructuras.add(fila, BorderLayout.CENTER);
+        panelEstructuras.add(historial, BorderLayout.SOUTH);
+
+        mostrarCola(new String[0], new String[0], new String[2], new String[2], 0, 0);
+        mostrarPila(new String[0], new String[0], new String[0], new String[2], new String[2], -1);
+        mostrarHistorial(new String[0][]);
+    }
+
+    private JComponent crearTarjetaEstructura(Color color, String titulo, String descripcion, JLabel datos,
+                                              ArregloVisual arreglo, String tituloLista, JPanel lista) {
+        Tarjeta tarjeta = new Tarjeta(new BorderLayout(0, 12), Tema.SUPERFICIE, Tema.BORDE, 16, 18);
+
+        JLabel etiquetaTitulo = etiqueta(titulo, Font.BOLD, 15, Tema.TEXTO);
+        etiquetaTitulo.setIcon(new Icono(Icono.Tipo.PILA, 18, color));
+        etiquetaTitulo.setIconTextGap(10);
+        JLabel etiquetaDescripcion = etiqueta(descripcion, Font.PLAIN, 12, Tema.TEXTO_SECUNDARIO);
+
+        JPanel cabecera = transparente(new BorderLayout(0, 6));
+        JPanel lineaTitulo = transparente(new BorderLayout());
+        lineaTitulo.add(etiquetaTitulo, BorderLayout.WEST);
+        lineaTitulo.add(datos, BorderLayout.EAST);
+        cabecera.add(lineaTitulo, BorderLayout.NORTH);
+        cabecera.add(etiquetaDescripcion, BorderLayout.CENTER);
+        cabecera.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Tema.BORDE),
+                BorderFactory.createEmptyBorder(0, 0, 12, 0)));
+
+        JPanel bloqueArreglo = transparente(new BorderLayout(0, 6));
+        bloqueArreglo.add(etiqueta("ARREGLO INTERNO", Font.BOLD, 11, Tema.TEXTO_SECUNDARIO), BorderLayout.NORTH);
+        bloqueArreglo.add(arreglo, BorderLayout.CENTER);
+
+        JPanel envoltura = transparente(new BorderLayout());
+        envoltura.add(lista, BorderLayout.NORTH);
+        JScrollPane scroll = new JScrollPane(envoltura);
+        EstiloScroll.aplicar(scroll);
+
+        JPanel bloqueLista = transparente(new BorderLayout(0, 8));
+        bloqueLista.add(etiqueta(tituloLista, Font.BOLD, 11, Tema.TEXTO_SECUNDARIO), BorderLayout.NORTH);
+        bloqueLista.add(scroll, BorderLayout.CENTER);
+
+        JPanel cuerpo = transparente(new BorderLayout(0, 14));
+        cuerpo.add(bloqueArreglo, BorderLayout.NORTH);
+        cuerpo.add(bloqueLista, BorderLayout.CENTER);
+
+        tarjeta.add(cabecera, BorderLayout.NORTH);
+        tarjeta.add(cuerpo, BorderLayout.CENTER);
+        return tarjeta;
+    }
+
+    private static JPanel listaVertical() {
+        JPanel lista = transparente(null);
+        lista.setLayout(new BoxLayout(lista, BoxLayout.Y_AXIS));
+        return lista;
+    }
+
+    private static String textoDatos(int tamagno, int capacidad) {
+        return "<html><span style='color:#94A3B8'>Tamaño:</span> <b style='color:#FBBF24'>" + tamagno
+                + "</b> &nbsp; <span style='color:#94A3B8'>Capacidad:</span> <b style='color:#818CF8'>"
+                + capacidad + "</b></html>";
+    }
+
+    /** Elemento de la lista de una estructura: marca a la izquierda, texto y valor a la derecha. */
+    private static JComponent elementoEstructura(String marca, boolean destacado, Color colorMarca,
+                                                 String titulo, String subtitulo, String valor, Color colorValor) {
+        Tarjeta caja = new Tarjeta(new BorderLayout(12, 0), Tema.FONDO,
+                destacado ? new Color(0x4A3410) : Tema.BORDE, 10, 0);
+        caja.setBorder(BorderFactory.createEmptyBorder(9, 10, 9, 12));
+        if (destacado) {
+            caja.setFranja(colorMarca);
+        }
+
+        Insignia insignia = new Insignia(marca,
+                destacado ? Tema.ACENTO_SUAVE : Tema.SUPERFICIE_ALTA,
+                destacado ? Tema.ACENTO_HOVER : Tema.TEXTO_SECUNDARIO,
+                destacado ? new Color(0x7A4E0A) : null);
+        insignia.setFont(Tema.fuenteMono(Font.BOLD, 11));
+        JPanel celdaInsignia = transparente(new GridBagLayout());
+        celdaInsignia.add(insignia);
+
+        JPanel textos = transparente(new GridLayout(subtitulo == null ? 1 : 2, 1, 0, 2));
+        textos.add(etiqueta(titulo, Font.BOLD, 13, Tema.TEXTO));
+        if (subtitulo != null) {
+            textos.add(etiqueta(subtitulo, Font.PLAIN, 11, Tema.TEXTO_TENUE));
+        }
+
+        JLabel etiquetaValor = etiqueta(valor, Font.BOLD, 13, colorValor);
+        if (valor.startsWith("$")) {
+            etiquetaValor.setFont(Tema.fuenteMono(Font.BOLD, 13));
+        }
+
+        caja.add(celdaInsignia, BorderLayout.WEST);
+        caja.add(textos, BorderLayout.CENTER);
+        caja.add(etiquetaValor, BorderLayout.EAST);
+
+        JPanel fila = transparente(new BorderLayout()) ;
+        fila.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 4));
+        fila.add(caja, BorderLayout.CENTER);
+        fila.setMaximumSize(new Dimension(Integer.MAX_VALUE, fila.getPreferredSize().height));
+        return fila;
+    }
+
+    private static JComponent mensajeListaVacia(String texto) {
+        JLabel etiqueta = etiqueta(texto, Font.ITALIC, 13, Tema.TEXTO_TENUE);
+        etiqueta.setBorder(BorderFactory.createEmptyBorder(6, 4, 6, 4));
+        etiqueta.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return etiqueta;
+    }
+
+    private static final int[] ANCHOS_HISTORIAL = {90, 150, 0, 130, 120, 110};
+
+    private static JPanel filaHistorial(String[] valores, boolean encabezado, boolean revertida) {
+        JPanel fila = transparente(new GridBagLayout());
+        fila.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Tema.BORDE),
+                BorderFactory.createEmptyBorder(encabezado ? 9 : 10, 12, encabezado ? 9 : 10, 12)));
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridy = 0;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        for (int i = 0; i < valores.length; i++) {
+            JComponent celda;
+            boolean alDerecha = (i == 4);
+            if (encabezado) {
+                celda = encabezadoColumna(valores[i], alDerecha ? SwingConstants.RIGHT : SwingConstants.LEFT);
+            } else if (i == 5) {
+                Insignia estado = revertida
+                        ? new Insignia("Revertida", new Color(0x3B1322), Tema.PELIGRO_TEXTO, null)
+                        : new Insignia("Emitida", Tema.EXITO_SUAVE, Tema.EXITO_TEXTO, null);
+                JPanel contenedor = transparente(new FlowLayout(FlowLayout.LEFT, 0, 0));
+                contenedor.add(estado);
+                celda = contenedor;
+            } else {
+                Color color = (i == 4) ? (revertida ? Tema.TEXTO_TENUE : Tema.EXITO_TEXTO)
+                        : (i == 0 ? Tema.TEXTO : Tema.TEXTO_SECUNDARIO);
+                JLabel l = etiqueta(valores[i], (i == 0 || i == 4) ? Font.BOLD : Font.PLAIN, 13, color);
+                if (i == 3 || i == 4) {
+                    l.setFont(Tema.fuenteMono(i == 4 ? Font.BOLD : Font.PLAIN, 13));
+                }
+                l.setHorizontalAlignment(alDerecha ? SwingConstants.RIGHT : SwingConstants.LEFT);
+                l.setToolTipText(i == 2 ? valores[i] : null);
+                celda = l;
+            }
+            c.gridx = i;
+            c.weightx = ANCHOS_HISTORIAL[i] == 0 ? 1 : 0;
+            if (ANCHOS_HISTORIAL[i] > 0) {
+                int ancho = ANCHOS_HISTORIAL[i];
+                celda.setPreferredSize(new Dimension(ancho, celda.getPreferredSize().height));
+                celda.setMinimumSize(new Dimension(ancho, celda.getPreferredSize().height));
+            } else {
+                celda.setPreferredSize(new Dimension(50, celda.getPreferredSize().height));
+            }
+            c.insets = new Insets(0, (i == 5) ? 20 : 0, 0, (i == 2) ? 16 : 0);
+            fila.add(celda, c);
+        }
+        fila.setMaximumSize(new Dimension(Integer.MAX_VALUE, fila.getPreferredSize().height));
+        return fila;
+    }
+
     // ============================ AYUDAS VISUALES =============================
 
     private static JPanel transparente(java.awt.LayoutManager layout) {
@@ -822,6 +1062,100 @@ public class Ventana extends JFrame {
         actualizarResumenCocina();
         listaPedidosCocina.revalidate();
         listaPedidosCocina.repaint();
+    }
+
+    // ---- Panel de estructuras (Cola y Pila) ----
+
+    /**
+     * Muestra el estado de la cola de cocina.
+     * @param platos   platos en orden logico (del frente al fin)
+     * @param mesas    mesa de cada plato, en el mismo orden
+     * @param arreglo  texto corto por cada posicion del arreglo interno (null = vacia)
+     * @param detallesArreglo texto completo de cada posicion (para el tooltip)
+     * @param frente   indice del frente en el arreglo
+     * @param fin      indice donde se insertara el proximo elemento
+     */
+    public void mostrarCola(String[] platos, String[] mesas, String[] arreglo, String[] detallesArreglo,
+                            int frente, int fin) {
+        datosCola.setText(textoDatos(platos.length, arreglo.length));
+        arregloCola.setCeldas(arreglo, detallesArreglo);
+        arregloCola.setPunteroArriba(frente, "frente", Tema.ACENTO);
+        arregloCola.setPunteroAbajo(fin, "fin", Tema.EXITO_TEXTO);
+
+        listaCola.removeAll();
+        if (platos.length == 0) {
+            listaCola.add(mensajeListaVacia("La cola está vacía."));
+        }
+        for (int i = 0; i < platos.length; i++) {
+            String marca = (i == 0) ? "FRENTE" : "Pos " + (i + 1);
+            listaCola.add(elementoEstructura(marca, i == 0, Tema.ACENTO, platos[i], null,
+                    "Mesa " + mesas[i] + "  →", Tema.TEXTO_SECUNDARIO));
+        }
+        listaCola.revalidate();
+        listaCola.repaint();
+    }
+
+    /**
+     * Muestra el estado de la pila de facturas.
+     * @param titulos  texto principal de cada factura, desde el tope hacia abajo
+     * @param detalles linea secundaria de cada factura (mesero, platos, hora)
+     * @param totales  total ya formateado o como numero
+     * @param arreglo  texto corto por cada posicion del arreglo interno (null = vacia)
+     * @param detallesArreglo texto completo de cada posicion (para el tooltip)
+     * @param tope     indice del tope en el arreglo (-1 si esta vacia)
+     */
+    public void mostrarPila(String[] titulos, String[] detalles, String[] totales, String[] arreglo,
+                            String[] detallesArreglo, int tope) {
+        datosPila.setText(textoDatos(titulos.length, arreglo.length));
+        arregloPila.setCeldas(arreglo, detallesArreglo);
+        arregloPila.setPunteroArriba(tope, "tope", Tema.ACENTO);
+        arregloPila.setPunteroAbajo(-1, "", Tema.ACENTO);
+
+        listaPila.removeAll();
+        if (titulos.length == 0) {
+            listaPila.add(mensajeListaVacia("La pila está vacía: no hay facturas para revertir."));
+        }
+        for (int i = 0; i < titulos.length; i++) {
+            String marca = (i == 0) ? "TOPE" : String.valueOf(titulos.length - 1 - i);
+            listaPila.add(elementoEstructura(marca, i == 0, Tema.ACENTO, titulos[i], detalles[i],
+                    Tema.formatearPrecio(totales[i]), Tema.EXITO_TEXTO));
+        }
+        listaPila.revalidate();
+        listaPila.repaint();
+    }
+
+    /** Cada fila: {mesa, mesero, platos, hora, total, estado}. Estado "Revertida" o "Emitida". */
+    public void mostrarHistorial(String[][] filas) {
+        listaHistorial.removeAll();
+        if (filas.length == 0) {
+            listaHistorial.add(mensajeListaVacia("Aún no se han emitido facturas."));
+        }
+        int emitidas = 0;
+        double totalVendido = 0;
+        for (String[] f : filas) {
+            boolean revertida = "Revertida".equalsIgnoreCase(f[5]);
+            String[] valores = {f[0], f[1], f[2], f[3], Tema.formatearPrecio(f[4]), f[5]};
+            listaHistorial.add(filaHistorial(valores, false, revertida));
+            if (!revertida) {
+                emitidas++;
+                try {
+                    totalVendido += Double.parseDouble(f[4].replace(',', '.'));
+                } catch (NumberFormatException ignorada) {
+                    // Si el total no es numerico no se suma al resumen
+                }
+            }
+        }
+        resumenHistorial.setText("<html>" + emitidas + " vigente" + (emitidas == 1 ? "" : "s")
+                + " &nbsp;•&nbsp; Total vendido: <b style='color:#34D399'>"
+                + Tema.formatearPrecio(totalVendido) + "</b></html>");
+        listaHistorial.revalidate();
+        listaHistorial.repaint();
+    }
+
+    /** Muestra cuantas facturas hay en la pila en el boton "Revertir Factura". */
+    public void actualizarContadorFacturas(int cantidad) {
+        revertirFactura.setText("Revertir Factura (" + cantidad + ")");
+        revertirFactura.setEnabled(cantidad > 0);
     }
 
     //Para que se definan funciones al presionar el boton:
