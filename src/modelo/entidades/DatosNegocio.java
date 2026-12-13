@@ -20,8 +20,8 @@ public final class DatosNegocio {
     public static final String NOMBRE_IMPUESTO = "IVA";
     public static final double TASA_IMPUESTO   = 0.19;   // 19 %
 
-    /** false: el impuesto se suma al final (total = subtotal + IVA). */
-    public static final boolean PRECIOS_INCLUYEN_IMPUESTO = false;
+    /** Los precios registrados ya incluyen IVA; el impuesto se desglosa en la factura. */
+    public static final boolean PRECIOS_INCLUYEN_IMPUESTO = true;
 
     // ---- Numeracion y archivos ----
     public static final String PREFIJO_FACTURA  = "FAC";

@@ -4,6 +4,8 @@ import java.sql.SQLException;
 import controlador.LoginControlador;
 import controlador.RestauranteControlador;
 import bd.ConexionBD;
+import bd.Rol;
+import bd.Usuario;
 import vista.Ventana;
 
 public class Main {
@@ -32,17 +34,22 @@ public class Main {
             return;
         }
 
+        Usuario usuarioActual = login.getUsuarioActual();
+        Rol rolActual = usuarioActual == null ? null : usuarioActual.getRol();
+        boolean puedeVerMesero = rolActual != null && rolActual.tienePermiso("Mesero");
+        boolean puedeVerCocina = rolActual != null && rolActual.tienePermiso("Cocina");
+        boolean puedeVerEstructuras = rolActual != null && rolActual.tienePermiso("Estructuras");
 
         // Inicializar la interfaz gráfica 
         javax.swing.SwingUtilities.invokeLater(new Runnable() {
             @Override
             public void run() {
                 
-                Ventana miVentana = new Ventana();          
+                Ventana miVentana = new Ventana(
+                        puedeVerMesero, puedeVerCocina, puedeVerEstructuras);
                
-                RestauranteControlador controladorPrincipal = new RestauranteControlador(miVentana);
-                
-                
+                RestauranteControlador controladorPrincipal = new RestauranteControlador(
+                        miVentana, puedeVerMesero, puedeVerCocina);
                 miVentana.setVisible(true);
             }
         });

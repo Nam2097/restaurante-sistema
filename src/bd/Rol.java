@@ -1,6 +1,8 @@
 package bd;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 public class Rol {
     private int id;
@@ -19,6 +21,10 @@ public class Rol {
 
     public String getNombreRol() {
         return nombreRol;
+    }
+
+    public List<Permiso> getPermisos() {
+        return Collections.unmodifiableList(permisos);
     }
 
     public void agregarPermiso(Permiso permiso) {

@@ -6,58 +6,69 @@ import modelo.entidades.Pedido;
 import modelo.entidades.Plato;
 import modelo.estructuras.Cola;
 import modelo.estructuras.Pila;
+import bd.ProductosBD;
+import bd.UsuariosBD;
 import java.util.ArrayList;
+import java.text.Collator;
+import java.util.Locale;
 
 public class RestauranteControlador {
 
     private Ventana ventanaPrincipal;
     private PanelMeseroControlador meseroControlador;
     private PanelCocinaControlador cocinaControlador;
-    private PlatoControlador platoControlador;
 
     private Cola<Pedido> colaCocina;
     private Pila<Factura> historialFacturas;
 
-    public RestauranteControlador(Ventana ventanaPrincipal) {
+    public RestauranteControlador(Ventana ventanaPrincipal,
+            boolean mostrarMesero, boolean mostrarCocina) {
         this.ventanaPrincipal = ventanaPrincipal;
-        this.platoControlador = new PlatoControlador();
         this.colaCocina = new Cola<>();
         this.historialFacturas = new Pila<>();
 
-        inicializarDatosBase();
+        inicializarDatosBase(mostrarMesero, mostrarCocina);
     }
 
-    private void inicializarDatosBase() {
+    private void inicializarDatosBase(boolean mostrarMesero, boolean mostrarCocina) {
         int cantidadMesas = 5;
-        String[] meseros = {"Nicolás", "María", "Juan"};
-        ventanaPrincipal.cargarMeseros(meseros);
-        ventanaPrincipal.cargarMesas(cantidadMesas);
+        if (mostrarMesero) {
+            ArrayList<String> meseros = new UsuariosBD().obtenerMeseros();
+            ventanaPrincipal.cargarMeseros(meseros.toArray(new String[0]));
+            ventanaPrincipal.cargarMesas(cantidadMesas);
 
-        ArrayList<Plato> platosBD = platoControlador.cargarPlatosDesdeJSON();
+            ArrayList<Plato> productos = new ProductosBD().cargarProductos();
+            Collator ordenAlfabetico = Collator.getInstance(new Locale("es", "CO"));
+            productos.sort((a, b) ->
+                    ordenAlfabetico.compare(a.getNombre(), b.getNombre()));
 
-        String[] nombresPlatos = new String[platosBD.size()];
-        for (int i = 0; i < platosBD.size(); i++) {
-            nombresPlatos[i] = platosBD.get(i).getNombre();
+            String[] nombresPlatos = new String[productos.size()];
+            for (int i = 0; i < productos.size(); i++) {
+                nombresPlatos[i] = productos.get(i).getNombre();
+            }
+            ventanaPrincipal.cargarPlatos(nombresPlatos);
+
+            this.meseroControlador = new PanelMeseroControlador(
+                this.ventanaPrincipal,
+                productos,
+                colaCocina,
+                historialFacturas,
+                cantidadMesas
+            );
         }
 
-        ventanaPrincipal.cargarPlatos(nombresPlatos);
-
-        this.meseroControlador = new PanelMeseroControlador(
-            this.ventanaPrincipal,
-            platosBD,
-            colaCocina,
-            historialFacturas,
-            cantidadMesas
-        );
-
-        this.cocinaControlador = new PanelCocinaControlador(
-            this.ventanaPrincipal,
-            colaCocina,
-            () -> {
-                meseroControlador.refrescarDesplegableMesas();
-                meseroControlador.refrescarVistaMesa();
-                meseroControlador.refrescarPanelEstructuras();
-            }
-        );
+        if (mostrarCocina) {
+            this.cocinaControlador = new PanelCocinaControlador(
+                this.ventanaPrincipal,
+                colaCocina,
+                () -> {
+                    if (meseroControlador != null) {
+                        meseroControlador.refrescarDesplegableMesas();
+                        meseroControlador.refrescarVistaMesa();
+                        meseroControlador.refrescarPanelEstructuras();
+                    }
+                }
+            );
+        }
     }
 }

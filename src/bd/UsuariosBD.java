@@ -204,6 +204,33 @@ public class UsuariosBD {
         return usuarios;
     }
 
+    public ArrayList<String> obtenerMeseros() {
+        ArrayList<String> meseros = new ArrayList<>();
+        String sql = """
+            SELECT u.username, LOWER(u.username) AS username_sort
+            FROM usuarios u
+            JOIN roles r ON u.rol_id = r.id
+            WHERE LOWER(r.nombre_rol) = LOWER(?)
+            ORDER BY username_sort, u.username
+            """;
+
+        try {
+            Connection conn = ConexionBD.obtenerConexion();
+            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setString(1, "Mesero");
+                try (ResultSet rs = pstmt.executeQuery()) {
+                    while (rs.next()) {
+                        meseros.add(rs.getString("username"));
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("No se pudieron cargar los meseros.", e);
+        }
+
+        return meseros;
+    }
+
     public ArrayList<Permiso> obtenerPermisos() {
         ArrayList<Permiso> permisos = new ArrayList<>();
         String sql = "SELECT id, nombre FROM permisos ORDER BY id";

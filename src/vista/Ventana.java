@@ -64,6 +64,9 @@ public class Ventana extends JFrame {
     private Boton navMesero;
     private Boton navCocina;
     private Boton navEstructuras;
+    private final boolean mostrarMesero;
+    private final boolean mostrarCocina;
+    private final boolean mostrarEstructuras;
 
     // Paneles
     private JPanel panelMesero;
@@ -113,7 +116,10 @@ public class Ventana extends JFrame {
     private JLabel resumenHistorial;
 
 
-    public Ventana() {
+    public Ventana(boolean mostrarMesero, boolean mostrarCocina, boolean mostrarEstructuras) {
+        this.mostrarMesero = mostrarMesero;
+        this.mostrarCocina = mostrarCocina;
+        this.mostrarEstructuras = mostrarEstructuras;
         configurarAparienciaGlobal();
 
         this.setSize(1180, 820);
@@ -132,17 +138,37 @@ public class Ventana extends JFrame {
         tarjetasPaneles = new CardLayout();
         contenedorPaneles = new JPanel(tarjetasPaneles);
         contenedorPaneles.setOpaque(false);
-        contenedorPaneles.add(panelMesero, "mesero");
-        contenedorPaneles.add(panelCocina, "cocina");
-        contenedorPaneles.add(panelEstructuras, "estructuras");
+        if (mostrarMesero) {
+            contenedorPaneles.add(panelMesero, "mesero");
+        }
+        if (mostrarCocina) {
+            contenedorPaneles.add(panelCocina, "cocina");
+        }
+        if (mostrarEstructuras) {
+            contenedorPaneles.add(panelEstructuras, "estructuras");
+        }
+        if (!mostrarMesero && !mostrarCocina && !mostrarEstructuras) {
+            JLabel sinPermisos = etiqueta(
+                    "Su rol no tiene permisos para acceder a los paneles.",
+                    Font.PLAIN, 14, Tema.TEXTO_SECUNDARIO);
+            sinPermisos.setHorizontalAlignment(SwingConstants.CENTER);
+            contenedorPaneles.add(sinPermisos, "sin-permisos");
+        }
 
         raiz.add(crearEncabezado(), BorderLayout.NORTH);
         raiz.add(contenedorPaneles, BorderLayout.CENTER);
         raiz.add(crearPiePagina(), BorderLayout.SOUTH);
         this.setContentPane(raiz);
 
-        mostrarPanel("mesero");
-        this.setVisible(true);
+        if (mostrarMesero) {
+            mostrarPanel("mesero");
+        } else if (mostrarCocina) {
+            mostrarPanel("cocina");
+        } else if (mostrarEstructuras) {
+            mostrarPanel("estructuras");
+        } else {
+            tarjetasPaneles.show(contenedorPaneles, "sin-permisos");
+        }
     }
 
     /** Colores por defecto para los dialogos (JOptionPane) y tooltips. */
@@ -208,21 +234,26 @@ public class Ventana extends JFrame {
         marca.add(textos);
 
         // Navegacion entre paneles
-        navMesero = new Boton("Panel Mesero", new Icono(Icono.Tipo.CUBIERTOS, 16, Tema.TEXTO), Boton.Variante.FANTASMA);
-        navCocina = new Boton("Panel Cocina", new Icono(Icono.Tipo.COCINA, 16, Tema.TEXTO), Boton.Variante.FANTASMA);
-        navEstructuras = new Boton("Cola y Pila", new Icono(Icono.Tipo.PILA, 16, Tema.TEXTO), Boton.Variante.FANTASMA);
-        for (Boton b : new Boton[]{navMesero, navCocina, navEstructuras}) {
-            b.setRadio(10);
-            b.setBorder(BorderFactory.createEmptyBorder(9, 16, 9, 16));
+        Tarjeta navegacion = new Tarjeta(
+                new FlowLayout(FlowLayout.RIGHT, 4, 0), Tema.FONDO, Tema.BORDE, 14, 5);
+        if (mostrarMesero) {
+            navMesero = new Boton("Panel Mesero", new Icono(Icono.Tipo.CUBIERTOS, 16, Tema.TEXTO), Boton.Variante.FANTASMA);
+            configurarBotonNavegacion(navMesero);
+            navMesero.addActionListener(e -> mostrarPanel("mesero"));
+            navegacion.add(navMesero);
         }
-        navMesero.addActionListener(e -> mostrarPanel("mesero"));
-        navCocina.addActionListener(e -> mostrarPanel("cocina"));
-        navEstructuras.addActionListener(e -> mostrarPanel("estructuras"));
-
-        Tarjeta navegacion = new Tarjeta(new FlowLayout(FlowLayout.RIGHT, 4, 0), Tema.FONDO, Tema.BORDE, 14, 5);
-        navegacion.add(navMesero);
-        navegacion.add(navCocina);
-        navegacion.add(navEstructuras);
+        if (mostrarCocina) {
+            navCocina = new Boton("Panel Cocina", new Icono(Icono.Tipo.COCINA, 16, Tema.TEXTO), Boton.Variante.FANTASMA);
+            configurarBotonNavegacion(navCocina);
+            navCocina.addActionListener(e -> mostrarPanel("cocina"));
+            navegacion.add(navCocina);
+        }
+        if (mostrarEstructuras) {
+            navEstructuras = new Boton("Cola y Pila", new Icono(Icono.Tipo.PILA, 16, Tema.TEXTO), Boton.Variante.FANTASMA);
+            configurarBotonNavegacion(navEstructuras);
+            navEstructuras.addActionListener(e -> mostrarPanel("estructuras"));
+            navegacion.add(navEstructuras);
+        }
 
         JPanel derecha = transparente(new GridBagLayout());
         derecha.add(navegacion);
@@ -245,10 +276,26 @@ public class Ventana extends JFrame {
     }
 
     private void mostrarPanel(String nombre) {
+        if (("mesero".equals(nombre) && !mostrarMesero)
+                || ("cocina".equals(nombre) && !mostrarCocina)
+                || ("estructuras".equals(nombre) && !mostrarEstructuras)) {
+            return;
+        }
         tarjetasPaneles.show(contenedorPaneles, nombre);
-        navMesero.setSeleccionado(nombre.equals("mesero"));
-        navCocina.setSeleccionado(nombre.equals("cocina"));
-        navEstructuras.setSeleccionado(nombre.equals("estructuras"));
+        if (navMesero != null) {
+            navMesero.setSeleccionado(nombre.equals("mesero"));
+        }
+        if (navCocina != null) {
+            navCocina.setSeleccionado(nombre.equals("cocina"));
+        }
+        if (navEstructuras != null) {
+            navEstructuras.setSeleccionado(nombre.equals("estructuras"));
+        }
+    }
+
+    private void configurarBotonNavegacion(Boton boton) {
+        boton.setRadio(10);
+        boton.setBorder(BorderFactory.createEmptyBorder(9, 16, 9, 16));
     }
 
     // ============================== PANEL MESERO ==============================
@@ -350,7 +397,7 @@ public class Ventana extends JFrame {
         tarjetasOrden.show(contenedorOrden, "vacio");
 
         // Pie: selector + boton agregar + total
-        selectorPlato = new ComboOscuro<>(new String[]{"Escoja el plato"});
+        selectorPlato = new ComboOscuro<>(new String[0]);
         selectorPlato.setPreferredSize(new Dimension(300, 42));
         agregarPlato = new Boton("", new Icono(Icono.Tipo.MAS, 18, Tema.TEXTO), Boton.Variante.PRIMARIO);
         agregarPlato.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
@@ -1095,7 +1142,6 @@ public class Ventana extends JFrame {
 
     public void cargarPlatos(String[] nombres) { //Poner las opciones de platos
         selectorPlato.removeAllItems();
-        selectorPlato.addItem("Escoja el plato");
         for (String nombre : nombres) {
             selectorPlato.addItem(nombre);
         }

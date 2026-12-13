@@ -19,6 +19,7 @@ import java.util.function.IntPredicate;
 
 public class LoginControlador {
     private static final String SEPARADOR = "======================================================";
+    private static final String SEPARADOR_PASO = "------------------------------------------------------";
     private AVL<Usuario> arbolUsuarios;
     private Cola<Long> intentosFallidos;
     private UsuariosBD usuariosBD;
@@ -51,6 +52,7 @@ public class LoginControlador {
 
 
             boolean verificacionID = true;
+            imprimirPaso("IDENTIFICACIÓN DEL USUARIO");
             while(verificacionID){
                 System.out.println("Escriba el ID (numérico):");
                 escritura = entrada.nextLine();
@@ -75,12 +77,13 @@ public class LoginControlador {
             }
 
             boolean verificacionContrasegna = true;
+            imprimirPaso("CONTRASEÑA");
             while(verificacionContrasegna){
                 System.out.println("Digite la contraseña: ");
-                escritura = entrada.nextLine();
+                escritura = leerLineaConCancelacion();
                 password = escritura;
                 System.out.println("Vuelva a digitar la contraseña: ");
-                escritura = entrada.nextLine();
+                escritura = leerLineaConCancelacion();
                 if(password.equals(escritura)){
                     System.out.println("Contraseña ingresada con éxito!!! ");
                     verificacionContrasegna =false;
@@ -90,9 +93,10 @@ public class LoginControlador {
             }
 
             boolean verificacionUsuario = true;
+            imprimirPaso("NOMBRE DEL USUARIO");
             while(verificacionUsuario){
                 System.out.println("Digite el nombre del usuario:");
-                escritura = entrada.nextLine();
+                escritura = leerLineaConCancelacion();
                 usuario = escritura;
                 System.out.println("Es correcto el usuario: "+usuario+" ?");
                 System.out.println("1.Sí");
@@ -217,6 +221,7 @@ public class LoginControlador {
         }
 
         boolean verificacionID = true;
+        imprimirPaso("IDENTIFICACIÓN DEL USUARIO");
         while(verificacionID){
             System.out.println("Escriba el ID (numérico):");
             escritura = leerLineaConCancelacion();
@@ -250,12 +255,13 @@ public class LoginControlador {
         }
 
         boolean verificacionContrasegna = true;
+        imprimirPaso("CONTRASEÑA");
         while(verificacionContrasegna){
             System.out.println("Digite la contraseña: ");
-            escritura = entrada.nextLine();
+            escritura = leerLineaConCancelacion();
             password = escritura;
             System.out.println("Vuelva a digitar la contraseña: ");
-            escritura = entrada.nextLine();
+            escritura = leerLineaConCancelacion();
             if(password.equals(escritura)){
                 System.out.println("Contraseña ingresada con éxito!!! ");
                 verificacionContrasegna = false;
@@ -265,9 +271,10 @@ public class LoginControlador {
         }
 
         boolean verificacionUsuario = true;
+        imprimirPaso("NOMBRE DEL USUARIO");
         while(verificacionUsuario){
             System.out.println("Digite el nombre del usuario:");
-            escritura = entrada.nextLine();
+            escritura = leerLineaConCancelacion();
             usuario = escritura;
             while(true){
                 System.out.println("Es correcto el usuario: " + usuario + " ?");
@@ -292,7 +299,10 @@ public class LoginControlador {
         }
 
         boolean verificacionRol = true;
+        imprimirPaso("ASIGNACIÓN DEL ROL");
+        listarRoles(roles);
         while(verificacionRol){
+            imprimirSeparadorPaso();
             System.out.println("Digite el id del rol:");
             escritura = leerLineaConCancelacion();
             try {
@@ -347,9 +357,10 @@ public class LoginControlador {
         String rolNombre = "";
         
         boolean verificacionNombre = true;
+        imprimirPaso("NOMBRE DEL ROL");
         while(verificacionNombre){
             System.out.println("Ingrese el nombre del rol: ");
-            escritura = entrada.nextLine();
+            escritura = leerLineaConCancelacion();
             rolNombre = escritura;
             while(true){
                 System.out.println("Es correcto el nombre " + rolNombre + "?");
@@ -379,6 +390,7 @@ public class LoginControlador {
         }
 
         boolean verificacionPermiso = true;
+        imprimirPaso("PERMISOS DEL ROL");
         while(true){
             System.out.println("Desea agregar un permiso al rol " + rolNombre + "?");
             System.out.println("1.Sí");
@@ -403,6 +415,9 @@ public class LoginControlador {
         while(verificacionPermiso){
             int permisoIdTemp = 0;
 
+            imprimirPaso("SELECCIÓN DEL PERMISO");
+            listarPermisos();
+            imprimirSeparadorPaso();
             System.out.println("Ingrese el ID del permiso para asignarle al rol: ");
             escritura = leerLineaConCancelacion();
             try {
@@ -467,29 +482,25 @@ public class LoginControlador {
     }
 
     public void agregarPermiso(){
-        String permiso = "";
-        boolean verificacionPermiso = true;
-
-        while(verificacionPermiso){
+        while(true){
+            imprimirPaso("NOMBRE DEL PERMISO");
             System.out.println("Digite el nombre del permiso a añadir");
-            escritura = entrada.nextLine();
-            permiso = escritura;
+            String permiso = leerLineaConCancelacion();
             
-            boolean confirmado = false;
+            imprimirSeparadorPaso();
             while(true){
                 System.out.println("Es correcto el nombre " + permiso + "?");
                 System.out.println("1.Sí");
                 System.out.println("2.No");
-                escritura = leerLineaConCancelacion();
+                String respuesta = leerLineaConCancelacion();
                 try {
-                    int opcion = Integer.parseInt(escritura);
+                    int opcion = Integer.parseInt(respuesta);
                     if(opcion == 1){
                         if (usuariosBD.guardarPermiso(permiso) <= 0) {
                             throw new IllegalStateException("No se pudo guardar el permiso.");
                         }
                         System.out.println("Permiso agregado con éxito.");
-                        confirmado = true;
-                        break;
+                        return;
                     }
                     else if(opcion == 2){
                         break;
@@ -500,38 +511,14 @@ public class LoginControlador {
                     System.out.println("No ingresó un número válido.");
                 }
             }
-
-            if(!confirmado){
-                continue;
-            }
-
-            while(true){
-                System.out.println("Desea agregar otro permiso?");
-                System.out.println("1.Sí");
-                System.out.println("2.No");
-                escritura = leerLineaConCancelacion();
-                try {
-                    int opcion = Integer.parseInt(escritura);
-                    if(opcion == 2){
-                        verificacionPermiso = false;
-                        break;
-                    }
-                    else if(opcion == 1){
-                        break;
-                    }
-                    else{
-                        System.out.println("No ingresó un número válido.");
-                    }
-                } catch (NumberFormatException e) {
-                    System.out.println("No ingresó un número válido.");
-                } 
-            }
         }
     }
 
     public void agregarProducto() {
+        imprimirPaso("NOMBRE DEL PRODUCTO");
         String nombre = leerNombre("Nombre del producto: ");
-        double precio = leerPrecio("Precio del producto: ");
+        imprimirPaso("PRECIO DEL PRODUCTO");
+        double precio = leerPrecio("Precio final del producto (IVA incluido): ");
         int productoId = new ProductosBD().guardarProducto(new Plato(0, nombre, precio));
         if (productoId <= 0) {
             throw new IllegalStateException("No se pudo guardar el producto.");
@@ -552,6 +539,7 @@ public class LoginControlador {
         if (usuarioId < 0) {
             return;
         }
+        imprimirPaso("CAMPO DEL USUARIO");
         System.out.println("¿Qué dato desea modificar?");
         System.out.println("1. Nombre de usuario");
         System.out.println("2. Contraseña");
@@ -578,6 +566,7 @@ public class LoginControlador {
                     System.out.println("No hay roles disponibles para asignar.");
                     return;
                 }
+                imprimirPaso("ASIGNACIÓN DEL ROL");
                 listarRoles(roles);
                 int rolId = leerIdExistente(
                         "ID del nuevo rol: ",
@@ -608,6 +597,7 @@ public class LoginControlador {
         if (permisoId < 0) {
             return;
         }
+        imprimirPaso("NUEVO NOMBRE DEL PERMISO");
         String nombre = leerNombre("Nuevo nombre del permiso: ");
         confirmarActualizacion(
                 usuariosBD.actualizarNombrePermiso(permisoId, nombre), "permiso");
@@ -626,6 +616,7 @@ public class LoginControlador {
         if (rolId < 0) {
             return;
         }
+        imprimirPaso("NUEVO NOMBRE DEL ROL");
         String nombre = leerNombre("Nuevo nombre del rol: ");
         confirmarActualizacion(usuariosBD.actualizarNombreRol(rolId, nombre), "rol");
     }
@@ -644,8 +635,9 @@ public class LoginControlador {
         if (productoId < 0) {
             return;
         }
+        imprimirPaso("NUEVOS DATOS DEL PRODUCTO");
         String nombre = leerNombre("Nuevo nombre del producto: ");
-        double precio = leerPrecio("Nuevo precio del producto: ");
+        double precio = leerPrecio("Nuevo precio final (IVA incluido): ");
         confirmarActualizacion(
                 productosBD.actualizarProducto(productoId, nombre, precio), "producto");
     }
@@ -653,9 +645,9 @@ public class LoginControlador {
     private String leerPasswordConfirmada() {
         while (true) {
             System.out.print("Nueva contraseña: ");
-            String password = entrada.nextLine();
+            String password = leerLineaConCancelacion();
             System.out.print("Confirme la contraseña: ");
-            String confirmacion = entrada.nextLine();
+            String confirmacion = leerLineaConCancelacion();
             if (!password.isBlank() && password.equals(confirmacion)) {
                 return password;
             }
@@ -668,7 +660,7 @@ public class LoginControlador {
     private String leerNombre(String mensaje) {
         while (true) {
             System.out.print(mensaje);
-            String nombre = entrada.nextLine().trim();
+            String nombre = leerLineaConCancelacion().trim();
             if (!nombre.isEmpty()) {
                 return nombre;
             }
@@ -678,6 +670,7 @@ public class LoginControlador {
 
     private int leerEnteroPositivo(String mensaje) {
         while (true) {
+            imprimirSeparadorPaso();
             System.out.print(mensaje);
             int valor;
             try {
@@ -724,11 +717,11 @@ public class LoginControlador {
 
     private double leerPrecio(String mensaje) {
         while (true) {
-            System.out.print(mensaje);
+            System.out.print(mensaje + " (0 para cancelar; 0.00 para precio gratis): ");
             double precio;
             try {
                 precio = Double.parseDouble(
-                        entrada.nextLine().trim().replace(',', '.'));
+                        leerLineaConCancelacion().trim().replace(',', '.'));
             } catch (NumberFormatException e) {
                 mostrarError("Ingrese un precio válido mayor o igual a cero.");
                 continue;
@@ -775,7 +768,8 @@ public class LoginControlador {
                         continue;
                     case 3:
                         menuSeccion("ROLES", "rol", "roles",
-                                this::agregarRol, this::modificarRol, this::listarRoles);
+                                this::agregarRol, this::modificarRol, this::listarRoles,
+                                "Agregar permiso a rol", this::asignarPermisoARol);
                         continue;
                     case 4:
                         menuSeccion("PRODUCTOS", "producto", "productos",
@@ -794,6 +788,11 @@ public class LoginControlador {
 
     private void menuSeccion(String titulo, String entidad, String plural, Runnable agregar,
             Runnable modificar, Runnable listar) {
+        menuSeccion(titulo, entidad, plural, agregar, modificar, listar, null, null);
+    }
+
+    private void menuSeccion(String titulo, String entidad, String plural, Runnable agregar,
+            Runnable modificar, Runnable listar, String textoExtra, Runnable accionExtra) {
         while (true) {
             System.out.println();
             System.out.println(SEPARADOR);
@@ -802,10 +801,14 @@ public class LoginControlador {
             System.out.println("  1. Agregar " + entidad);
             System.out.println("  2. Modificar " + entidad);
             System.out.println("  3. Listar " + plural);
+            if (accionExtra != null) {
+                System.out.println("  4. " + textoExtra);
+            }
             System.out.println("  0. Volver al menú principal");
             System.out.println(SEPARADOR);
 
-            switch (leerOpcion(1, 3)) {
+            int maximo = accionExtra == null ? 3 : 4;
+            switch (leerOpcion(1, maximo)) {
                 case 1:
                     ejecutarOperacion("agregar " + entidad, agregar);
                     break;
@@ -814,6 +817,9 @@ public class LoginControlador {
                     break;
                 case 3:
                     ejecutarOperacion("listar " + plural, listar);
+                    break;
+                case 4:
+                    ejecutarOperacion("asignar permiso al rol", accionExtra);
                     break;
                 case 0:
                     return;
@@ -874,6 +880,15 @@ public class LoginControlador {
 
         for (Rol rol : roles) {
             System.out.printf("%nID: %d | Rol: %s%n", rol.getId(), rol.getNombreRol());
+            if (rol.getPermisos().isEmpty()) {
+                System.out.println("  Permisos: Ninguno");
+                continue;
+            }
+            System.out.println("  Permisos:");
+            for (Permiso permiso : rol.getPermisos()) {
+                System.out.printf("    - %s (ID: %d)%n",
+                        permiso.getNombre(), permiso.getId());
+            }
         }
     }
 
@@ -894,6 +909,58 @@ public class LoginControlador {
         }
     }
 
+    private void asignarPermisoARol() {
+        ArrayList<Rol> roles = usuariosBD.obtenerRoles();
+        if (roles.isEmpty()) {
+            System.out.println("No hay roles registrados.");
+            return;
+        }
+
+        imprimirPaso("SELECCIÓN DEL ROL");
+        listarRoles(roles);
+        int rolId = leerIdExistente(
+                "ID del rol al que desea agregar el permiso: ",
+                "rol",
+                usuariosBD::existeRol);
+        if (rolId < 0) {
+            return;
+        }
+
+        ArrayList<Permiso> permisos = usuariosBD.obtenerPermisos();
+        if (permisos.isEmpty()) {
+            System.out.println("No hay permisos registrados.");
+            return;
+        }
+
+        imprimirPaso("SELECCIÓN DEL PERMISO");
+        listarPermisos(permisos);
+        int permisoId = leerIdExistente(
+                "ID del permiso que desea asignar: ",
+                "permiso",
+                usuariosBD::existePermiso);
+        if (permisoId < 0) {
+            return;
+        }
+
+        imprimirSeparadorPaso();
+        if (usuariosBD.asignarPermisoARol(rolId, permisoId)) {
+            System.out.println("Permiso asignado al rol con éxito.");
+        } else {
+            System.out.println("El permiso ya estaba asignado al rol.");
+        }
+    }
+
+    private void imprimirPaso(String titulo) {
+        System.out.println();
+        System.out.println(SEPARADOR_PASO);
+        System.out.println("  " + titulo);
+        System.out.println(SEPARADOR_PASO);
+    }
+
+    private void imprimirSeparadorPaso() {
+        System.out.println(SEPARADOR_PASO);
+    }
+
     private void imprimirTitulo(String titulo) {
         System.out.println();
         System.out.println(SEPARADOR);
@@ -908,7 +975,8 @@ public class LoginControlador {
     private void ejecutarOperacion(String operacion, Runnable accion) {
         imprimirTitulo(operacion.toUpperCase());
         try {
-            System.out.println("Ingrese 0 en los menús, selecciones o IDs para cancelar.");
+            System.out.println("Ingrese 0 en cualquier pregunta para cancelar toda la operación.");
+            System.out.println(SEPARADOR);
             accion.run();
         } catch (OperacionCancelada e) {
             System.out.println("Operación cancelada.");
