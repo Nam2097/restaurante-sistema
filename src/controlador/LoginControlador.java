@@ -23,6 +23,7 @@ public class LoginControlador {
     private Cola<Long> intentosFallidos;
     private UsuariosBD usuariosBD;
     private Usuario usuarioActual;
+    private boolean consolaActiva;
 
     //Scanner para las lecturas
     Scanner entrada = new Scanner(System.in);
@@ -166,16 +167,13 @@ public class LoginControlador {
             usuarioActual = usuarioSupuesto;
         }
 
-        if (usuarioActual.getRol() == null) {
-            mostrarError("La cuenta no tiene un rol asignado.");
-            return false;
-        }
-        if(usuarioActual.getRol().tienePermiso("consola")){ //el usuario puede acceder al menu de consola
+        if (usuarioActual.getRol() != null
+                && usuarioActual.getRol().tienePermiso("consola")) {
             menuConsola();
-            return true;
+        } else {
+            System.out.println("No tiene permiso para administrar por consola; continuará a la aplicación.");
         }
-        mostrarError("El usuario no tiene permiso para acceder al menú de consola.");
-        return false;
+        return true;
     }
 
     public boolean autenticar(String username, String password){
@@ -221,7 +219,7 @@ public class LoginControlador {
         boolean verificacionID = true;
         while(verificacionID){
             System.out.println("Escriba el ID (numérico):");
-            escritura = entrada.nextLine();
+            escritura = leerLineaConCancelacion();
             try {
                 id = Integer.parseInt(escritura);
             } catch (NumberFormatException e) {
@@ -232,7 +230,7 @@ public class LoginControlador {
                 System.out.println("Es correcto el ID " + id + " ?");
                 System.out.println("1.Sí");
                 System.out.println("2.No");
-                escritura = entrada.nextLine();
+                escritura = leerLineaConCancelacion();
                 try {
                     int opcion = Integer.parseInt(escritura);
                     if(opcion == 1){
@@ -275,7 +273,7 @@ public class LoginControlador {
                 System.out.println("Es correcto el usuario: " + usuario + " ?");
                 System.out.println("1.Sí");
                 System.out.println("2.No");
-                escritura = entrada.nextLine();
+                escritura = leerLineaConCancelacion();
                 try {
                     int opcion = Integer.parseInt(escritura);
                     if(opcion == 1){
@@ -296,7 +294,7 @@ public class LoginControlador {
         boolean verificacionRol = true;
         while(verificacionRol){
             System.out.println("Digite el id del rol:");
-            escritura = entrada.nextLine();
+            escritura = leerLineaConCancelacion();
             try {
                 rol = Integer.parseInt(escritura);
             } catch (NumberFormatException e) {
@@ -321,7 +319,7 @@ public class LoginControlador {
                 System.out.println("Es correcto el rol " + rolSeleccionado.getNombreRol() + " con id " + rolSeleccionado.getId() + " ?");
                 System.out.println("1.Sí");
                 System.out.println("2.No");
-                escritura = entrada.nextLine();
+                escritura = leerLineaConCancelacion();
                 try {
                     int opcion = Integer.parseInt(escritura);
                     if(opcion == 1){
@@ -357,7 +355,7 @@ public class LoginControlador {
                 System.out.println("Es correcto el nombre " + rolNombre + "?");
                 System.out.println("1.Sí");
                 System.out.println("2.No");
-                escritura = entrada.nextLine();
+                escritura = leerLineaConCancelacion();
                 try {
                     int opcion = Integer.parseInt(escritura);
                     if(opcion == 1){
@@ -385,7 +383,7 @@ public class LoginControlador {
             System.out.println("Desea agregar un permiso al rol " + rolNombre + "?");
             System.out.println("1.Sí");
             System.out.println("2.No");
-            escritura = entrada.nextLine();
+            escritura = leerLineaConCancelacion();
             try {
                 int opcion = Integer.parseInt(escritura);
                 if(opcion == 1){
@@ -406,7 +404,7 @@ public class LoginControlador {
             int permisoIdTemp = 0;
 
             System.out.println("Ingrese el ID del permiso para asignarle al rol: ");
-            escritura = entrada.nextLine();
+            escritura = leerLineaConCancelacion();
             try {
                 permisoIdTemp = Integer.parseInt(escritura);
             } catch (NumberFormatException e) {
@@ -419,7 +417,7 @@ public class LoginControlador {
                 System.out.println("Es correcto el id del permiso " + permisoIdTemp + "?");
                 System.out.println("1.Sí");
                 System.out.println("2.No");
-                escritura = entrada.nextLine();
+                escritura = leerLineaConCancelacion();
                 try {
                     int opcion = Integer.parseInt(escritura);
                     if(opcion == 1){
@@ -447,7 +445,7 @@ public class LoginControlador {
                 System.out.println("Desea agregar otro permiso al rol " + rolNombre + "?");
                 System.out.println("1.Sí");
                 System.out.println("2.No");
-                escritura = entrada.nextLine();
+                escritura = leerLineaConCancelacion();
                 try {
                     int opcion = Integer.parseInt(escritura);
                     if(opcion == 2){
@@ -482,7 +480,7 @@ public class LoginControlador {
                 System.out.println("Es correcto el nombre " + permiso + "?");
                 System.out.println("1.Sí");
                 System.out.println("2.No");
-                escritura = entrada.nextLine();
+                escritura = leerLineaConCancelacion();
                 try {
                     int opcion = Integer.parseInt(escritura);
                     if(opcion == 1){
@@ -511,7 +509,7 @@ public class LoginControlador {
                 System.out.println("Desea agregar otro permiso?");
                 System.out.println("1.Sí");
                 System.out.println("2.No");
-                escritura = entrada.nextLine();
+                escritura = leerLineaConCancelacion();
                 try {
                     int opcion = Integer.parseInt(escritura);
                     if(opcion == 2){
@@ -542,6 +540,11 @@ public class LoginControlador {
     }
 
     private void modificarUsuario() {
+        ArrayList<Usuario> usuarios = usuariosBD.obtenerUsuarios();
+        listarUsuarios(usuarios);
+        if (usuarios.isEmpty()) {
+            return;
+        }
         int usuarioId = leerIdExistente(
                 "ID del usuario que desea modificar: ",
                 "usuario",
@@ -554,6 +557,9 @@ public class LoginControlador {
         System.out.println("2. Contraseña");
         System.out.println("3. Rol");
         int opcion = leerOpcion(1, 3);
+        if (opcion == 0) {
+            throw new OperacionCancelada();
+        }
 
         boolean actualizado;
         switch (opcion) {
@@ -572,6 +578,7 @@ public class LoginControlador {
                     System.out.println("No hay roles disponibles para asignar.");
                     return;
                 }
+                listarRoles(roles);
                 int rolId = leerIdExistente(
                         "ID del nuevo rol: ",
                         "rol",
@@ -589,6 +596,11 @@ public class LoginControlador {
     }
 
     private void modificarPermiso() {
+        ArrayList<Permiso> permisos = usuariosBD.obtenerPermisos();
+        listarPermisos(permisos);
+        if (permisos.isEmpty()) {
+            return;
+        }
         int permisoId = leerIdExistente(
                 "ID del permiso que desea modificar: ",
                 "permiso",
@@ -602,6 +614,11 @@ public class LoginControlador {
     }
 
     private void modificarRol() {
+        ArrayList<Rol> roles = usuariosBD.obtenerRoles();
+        listarRoles(roles);
+        if (roles.isEmpty()) {
+            return;
+        }
         int rolId = leerIdExistente(
                 "ID del rol que desea modificar: ",
                 "rol",
@@ -615,6 +632,11 @@ public class LoginControlador {
 
     private void modificarProducto() {
         ProductosBD productosBD = new ProductosBD();
+        ArrayList<Plato> productos = productosBD.cargarProductos();
+        listarProductos(productos);
+        if (productos.isEmpty()) {
+            return;
+        }
         int productoId = leerIdExistente(
                 "ID del producto que desea modificar: ",
                 "producto",
@@ -659,7 +681,7 @@ public class LoginControlador {
             System.out.print(mensaje);
             int valor;
             try {
-                valor = Integer.parseInt(entrada.nextLine().trim());
+                valor = Integer.parseInt(leerLineaConCancelacion().trim());
             } catch (NumberFormatException e) {
                 mostrarError("Ingrese un número entero mayor que cero.");
                 continue;
@@ -682,7 +704,17 @@ public class LoginControlador {
 
     private int leerOpcion(int minimo, int maximo) {
         while (true) {
-            int opcion = leerEnteroPositivo("Seleccione una opción: ");
+            System.out.print("Seleccione una opción: ");
+            int opcion;
+            try {
+                opcion = Integer.parseInt(entrada.nextLine().trim());
+            } catch (NumberFormatException e) {
+                mostrarError("Ingrese una opción numérica.");
+                continue;
+            }
+            if (opcion == 0) {
+                return 0;
+            }
             if (opcion >= minimo && opcion <= maximo) {
                 return opcion;
             }
@@ -695,7 +727,8 @@ public class LoginControlador {
             System.out.print(mensaje);
             double precio;
             try {
-                precio = Double.parseDouble(entrada.nextLine().trim().replace(',', '.'));
+                precio = Double.parseDouble(
+                        entrada.nextLine().trim().replace(',', '.'));
             } catch (NumberFormatException e) {
                 mostrarError("Ingrese un precio válido mayor o igual a cero.");
                 continue;
@@ -715,42 +748,47 @@ public class LoginControlador {
     }
 
     public void menuConsola(){
-        while (true) {
-            System.out.println();
-            System.out.println(SEPARADOR);
-            System.out.println("             MENÚ DE ADMINISTRACIÓN");
-            System.out.println(SEPARADOR);
-            System.out.println("  1. Usuarios");
-            System.out.println("  2. Permisos");
-            System.out.println("  3. Roles");
-            System.out.println("  4. Productos");
-            System.out.println("  5. Continuar al programa");
-            System.out.println(SEPARADOR);
+        consolaActiva = true;
+        try {
+            while (true) {
+                System.out.println();
+                System.out.println(SEPARADOR);
+                System.out.println("             MENÚ DE ADMINISTRACIÓN");
+                System.out.println(SEPARADOR);
+                System.out.println("  1. Usuarios");
+                System.out.println("  2. Permisos");
+                System.out.println("  3. Roles");
+                System.out.println("  4. Productos");
+                System.out.println("  0. Continuar al programa");
+                System.out.println(SEPARADOR);
 
-            int opcion = leerOpcion(1, 5);
+                int opcion = leerOpcion(1, 4);
 
-            switch(opcion){
-                case 1:
-                    menuSeccion("USUARIOS", "usuario", "usuarios",
-                            this::agregarUsuario, this::modificarUsuario, this::listarUsuarios);
-                    continue;
-                case 2:
-                    menuSeccion("PERMISOS", "permiso", "permisos",
-                            this::agregarPermiso, this::modificarPermiso, this::listarPermisos);
-                    continue;
-                case 3:
-                    menuSeccion("ROLES", "rol", "roles",
-                            this::agregarRol, this::modificarRol, this::listarRoles);
-                    continue;
-                case 4:
-                    menuSeccion("PRODUCTOS", "producto", "productos",
-                            this::agregarProducto, this::modificarProducto, this::listarProductos);
-                    continue;
-                case 5:
-                    System.out.println("Continuando al programa...");
-                    System.out.println(SEPARADOR);
-                    return;
+                switch(opcion){
+                    case 1:
+                        menuSeccion("USUARIOS", "usuario", "usuarios",
+                                this::agregarUsuario, this::modificarUsuario, this::listarUsuarios);
+                        continue;
+                    case 2:
+                        menuSeccion("PERMISOS", "permiso", "permisos",
+                                this::agregarPermiso, this::modificarPermiso, this::listarPermisos);
+                        continue;
+                    case 3:
+                        menuSeccion("ROLES", "rol", "roles",
+                                this::agregarRol, this::modificarRol, this::listarRoles);
+                        continue;
+                    case 4:
+                        menuSeccion("PRODUCTOS", "producto", "productos",
+                                this::agregarProducto, this::modificarProducto, this::listarProductos);
+                        continue;
+                    case 0:
+                        System.out.println("Continuando al programa...");
+                        System.out.println(SEPARADOR);
+                        return;
+                }
             }
+        } finally {
+            consolaActiva = false;
         }
     }
 
@@ -764,10 +802,10 @@ public class LoginControlador {
             System.out.println("  1. Agregar " + entidad);
             System.out.println("  2. Modificar " + entidad);
             System.out.println("  3. Listar " + plural);
-            System.out.println("  4. Volver al menú principal");
+            System.out.println("  0. Volver al menú principal");
             System.out.println(SEPARADOR);
 
-            switch (leerOpcion(1, 4)) {
+            switch (leerOpcion(1, 3)) {
                 case 1:
                     ejecutarOperacion("agregar " + entidad, agregar);
                     break;
@@ -777,7 +815,7 @@ public class LoginControlador {
                 case 3:
                     ejecutarOperacion("listar " + plural, listar);
                     break;
-                case 4:
+                case 0:
                     return;
                 default:
                     throw new IllegalStateException("Opción de menú no reconocida.");
@@ -786,7 +824,10 @@ public class LoginControlador {
     }
 
     private void listarProductos() {
-        ArrayList<Plato> productos = new ProductosBD().cargarProductos();
+        listarProductos(new ProductosBD().cargarProductos());
+    }
+
+    private void listarProductos(ArrayList<Plato> productos) {
         if (productos.isEmpty()) {
             System.out.println("No hay productos registrados.");
             return;
@@ -801,7 +842,10 @@ public class LoginControlador {
     }
 
     private void listarUsuarios() {
-        ArrayList<Usuario> usuarios = usuariosBD.obtenerUsuarios();
+        listarUsuarios(usuariosBD.obtenerUsuarios());
+    }
+
+    private void listarUsuarios(ArrayList<Usuario> usuarios) {
         if (usuarios.isEmpty()) {
             System.out.println("No hay usuarios registrados.");
             return;
@@ -819,7 +863,10 @@ public class LoginControlador {
     }
 
     private void listarRoles() {
-        ArrayList<Rol> roles = usuariosBD.obtenerRoles();
+        listarRoles(usuariosBD.obtenerRoles());
+    }
+
+    private void listarRoles(ArrayList<Rol> roles) {
         if (roles.isEmpty()) {
             System.out.println("No hay roles registrados.");
             return;
@@ -831,7 +878,10 @@ public class LoginControlador {
     }
 
     private void listarPermisos() {
-        ArrayList<Permiso> permisos = usuariosBD.obtenerPermisos();
+        listarPermisos(usuariosBD.obtenerPermisos());
+    }
+
+    private void listarPermisos(ArrayList<Permiso> permisos) {
         if (permisos.isEmpty()) {
             System.out.println("No hay permisos registrados.");
             return;
@@ -858,10 +908,25 @@ public class LoginControlador {
     private void ejecutarOperacion(String operacion, Runnable accion) {
         imprimirTitulo(operacion.toUpperCase());
         try {
+            System.out.println("Ingrese 0 en los menús, selecciones o IDs para cancelar.");
             accion.run();
+        } catch (OperacionCancelada e) {
+            System.out.println("Operación cancelada.");
         } catch (IllegalStateException e) {
             mostrarError("No se pudo " + operacion + ": " + e.getMessage());
         }
+    }
+
+    private String leerLineaConCancelacion() {
+        String valor = entrada.nextLine();
+        if (consolaActiva && valor.trim().equals("0")) {
+            throw new OperacionCancelada();
+        }
+        return valor;
+    }
+
+    private static final class OperacionCancelada extends RuntimeException {
+        private static final long serialVersionUID = 1L;
     }
 
 }
